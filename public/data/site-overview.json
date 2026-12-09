@@ -1,4 +1,9 @@
 {
+  "githubSync": {
+    "owner": "indukurunaveenreddy",
+    "repo": "rozee-consultancy",
+    "branch": "main"
+  },
   "settings": {
     "consultancy_name": "Rozee Consultancy",
     "tagline": "Daily Verified Company Vacancies & Executive Placement Desk",

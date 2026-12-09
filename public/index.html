@@ -113,9 +113,12 @@
           <p class="results-meta tabular" id="results-summary" aria-live="polite">Loading vacancies...</p>
           <button type="button" id="open-upload-image-btn" class="btn btn-primary btn-sm">+ Upload Direct Image</button>
           <button type="button" id="open-upload-vacancy-btn" class="btn btn-secondary btn-sm">+ Upload Vacancy</button>
+          <button type="button" id="open-github-sync-btn" class="btn btn-secondary btn-sm" hidden>Public Sync Setup</button>
           <button type="button" id="toggle-manage-mode-btn" class="btn btn-secondary btn-sm" aria-pressed="false" hidden>Manage Updates</button>
         </div>
       </div>
+
+      <div id="github-publish-status" class="form-banner is-success" role="status" hidden></div>
 
       <div id="direct-images-board" class="direct-images-board" hidden>
         <div class="direct-board-head">
@@ -557,6 +560,10 @@
       </div>
       <div class="dialog-body">
         <div id="editor-banner" class="form-banner" role="status" hidden></div>
+        <div id="editor-sync-notice" class="sync-notice-bar" hidden>
+          <span id="editor-sync-text"></span>
+          <button type="button" id="editor-connect-sync-btn" class="btn btn-secondary btn-sm">Setup Public Sync</button>
+        </div>
 
         <form id="vacancy-editor-form" novalidate>
           <input type="hidden" id="edit-id" name="id">
@@ -780,6 +787,10 @@
       </div>
       <div class="dialog-body">
         <div id="direct-image-banner" class="form-banner" role="status" hidden></div>
+        <div id="direct-sync-notice" class="sync-notice-bar" hidden>
+          <span id="direct-sync-text"></span>
+          <button type="button" id="direct-connect-sync-btn" class="btn btn-secondary btn-sm">Setup Public Sync</button>
+        </div>
 
         <form id="direct-image-form" novalidate>
           <div class="field">
@@ -838,6 +849,61 @@
         <a id="lightbox-raw-link" href="#vacancies" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Open Direct URL</a>
         <a id="lightbox-download-link" href="#vacancies" download class="btn btn-secondary">Download</a>
         <a id="lightbox-whatsapp-link" href="https://wa.me/917799442170" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp">Inquire on WhatsApp</a>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- GitHub Public Sync Settings Modal -->
+  <dialog id="github-sync-dialog" closedby="any" aria-labelledby="github-sync-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <h1 id="github-sync-title">Publish Uploads to Everyone (GitHub Sync)</h1>
+        <button type="button" class="close-icon-btn" command="close" commandfor="github-sync-dialog" aria-label="Close GitHub sync settings">&times;</button>
+      </div>
+      <div class="dialog-body">
+        <div id="github-sync-banner" class="form-banner" role="status" hidden></div>
+
+        <div class="sync-steps-box">
+          <strong>How to publish images &amp; vacancies for every visitor on GitHub Pages:</strong>
+          <ol>
+            <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub Fine-Grained Tokens</a> on your owner account.</li>
+            <li>Select <strong>Only select repositories</strong> &rarr; choose <code>rozee-consultancy</code>.</li>
+            <li>Under <strong>Repository permissions</strong>, set <strong>Contents</strong> to <em>Read and write</em> (and optionally <strong>Actions</strong> to <em>Read-only</em>).</li>
+            <li>Paste the token once below. It stays saved only in your browser and never appears publicly.</li>
+          </ol>
+        </div>
+
+        <form id="github-sync-form" novalidate>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="gh-owner">GitHub Username / Owner <span aria-hidden="true">*</span></label>
+              <input type="text" id="gh-owner" name="owner" required autocomplete="off" data-error="gh-owner-err">
+              <div id="gh-owner-err" class="error-msg"><span role="img" aria-label="Error">!</span> Repository owner is required.</div>
+            </div>
+            <div class="field">
+              <label for="gh-repo">Repository Name <span aria-hidden="true">*</span></label>
+              <input type="text" id="gh-repo" name="repo" required autocomplete="off" data-error="gh-repo-err">
+              <div id="gh-repo-err" class="error-msg"><span role="img" aria-label="Error">!</span> Repository name is required.</div>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="gh-branch">Branch <span aria-hidden="true">*</span></label>
+              <input type="text" id="gh-branch" name="branch" value="main" required autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="gh-token">GitHub Personal Access Token <span aria-hidden="true">*</span></label>
+              <input type="password" id="gh-token" name="token" placeholder="github_pat_..." required autocomplete="off" autofocus data-error="gh-token-err">
+              <div id="gh-token-err" class="error-msg"><span role="img" aria-label="Error">!</span> Enter a valid GitHub token with Contents write access.</div>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" id="github-sync-clear-btn" class="btn btn-danger" hidden>Disconnect</button>
+        <button type="button" class="btn btn-secondary" command="close" commandfor="github-sync-dialog">Cancel</button>
+        <button type="submit" form="github-sync-form" id="github-sync-save-btn" class="btn btn-primary">Verify &amp; Save</button>
       </div>
     </div>
   </dialog>

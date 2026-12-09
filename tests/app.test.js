@@ -160,6 +160,8 @@ describe('Rozee Consultancy Unified Portal', () => {
 
     assert.ok(r1.text.includes('open-upload-image-btn'));
     assert.ok(r1.text.includes('open-upload-vacancy-btn'));
+    assert.ok(r1.text.includes('open-github-sync-btn'));
+    assert.ok(r1.text.includes('github-sync-dialog'));
     assert.ok(r1.text.includes('direct-images-board'));
     assert.ok(r1.text.includes('image-lightbox-dialog'));
     assert.ok(r1.text.includes('toggle-manage-mode-btn'));

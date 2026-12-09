@@ -527,6 +527,37 @@
   margin-inline: auto;
 }
 
+.sync-notice-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.75rem 0.9rem;
+  margin-block-end: 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in oklab, var(--brand) 32%, var(--border));
+  background: var(--brand-tint);
+  font-size: 0.86rem;
+}
+
+.sync-steps-box {
+  padding: 0.75rem 0.9rem;
+  margin-block-end: 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.sync-steps-box ol {
+  margin: 0.45rem 0 0;
+  padding-inline-start: 1.2rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
 .detail-photo-wrap {
   margin-block: 1rem 1.25rem;
   border-radius: var(--radius-md);

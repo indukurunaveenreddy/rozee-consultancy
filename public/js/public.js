@@ -20,6 +20,18 @@ const state = {
   sectors: [],
   vacancies: [],
   directImages: [],
+  githubConfig: {
+    owner: 'indukurunaveenreddy',
+    repo: 'rozee-consultancy',
+    branch: 'main',
+  },
+  pendingGithub: {
+    images: [],
+    vacancies: [],
+    deletedImageIds: new Set(),
+    deletedVacancyIds: new Set(),
+  },
+  githubPollTimer: null,
   viewMode: 'cards',
   filters: {
     q: '',
@@ -71,7 +83,9 @@ const refs = {
   emptyContactLink: document.getElementById('empty-contact-link'),
   openUploadImageBtn: document.getElementById('open-upload-image-btn'),
   openUploadVacancyBtn: document.getElementById('open-upload-vacancy-btn'),
+  openGithubSyncBtn: document.getElementById('open-github-sync-btn'),
   toggleManageModeBtn: document.getElementById('toggle-manage-mode-btn'),
+  githubPublishStatus: document.getElementById('github-publish-status'),
   directImagesBoard: document.getElementById('direct-images-board'),
   directImagesGrid: document.getElementById('direct-images-grid'),
   quickSectorPills: document.getElementById('quick-sector-pills'),
@@ -118,6 +132,9 @@ const refs = {
   editorTitle: document.getElementById('editor-dialog-title'),
   editorForm: document.getElementById('vacancy-editor-form'),
   editorBanner: document.getElementById('editor-banner'),
+  editorSyncNotice: document.getElementById('editor-sync-notice'),
+  editorSyncText: document.getElementById('editor-sync-text'),
+  editorConnectSyncBtn: document.getElementById('editor-connect-sync-btn'),
   editorSaveBtn: document.getElementById('editor-save-btn'),
   editorCancelBtn: document.getElementById('editor-cancel-btn'),
   editorDiscardBtn: document.getElementById('editor-discard-btn'),
@@ -139,9 +156,17 @@ const refs = {
   directImageDialog: document.getElementById('direct-image-dialog'),
   directImageForm: document.getElementById('direct-image-form'),
   directImageBanner: document.getElementById('direct-image-banner'),
+  directSyncNotice: document.getElementById('direct-sync-notice'),
+  directSyncText: document.getElementById('direct-sync-text'),
+  directConnectSyncBtn: document.getElementById('direct-connect-sync-btn'),
   directImageFiles: document.getElementById('direct-image-files'),
   directImagePreviews: document.getElementById('direct-image-previews'),
   directImageSaveBtn: document.getElementById('direct-image-save-btn'),
+  githubSyncDialog: document.getElementById('github-sync-dialog'),
+  githubSyncForm: document.getElementById('github-sync-form'),
+  githubSyncBanner: document.getElementById('github-sync-banner'),
+  githubSyncClearBtn: document.getElementById('github-sync-clear-btn'),
+  githubSyncSaveBtn: document.getElementById('github-sync-save-btn'),
   lightboxDialog: document.getElementById('image-lightbox-dialog'),
   lightboxTitle: document.getElementById('lightbox-title'),
   lightboxCaption: document.getElementById('lightbox-caption'),
@@ -222,15 +247,268 @@ async function deleteStaticItem(storeName, id) {
 }
 
 function getDirectImageUrl(img) {
-  return img.data_url || `./api/public/images/${img.id}`;
+  return img.data_url || img.image_url || `./api/public/images/${img.id}`;
 }
 
 function getVacancyPhotoUrl(v) {
-  return v.photo_data_url || `./api/public/vacancies/${v.id}/photo`;
+  return v.photo_data_url || v.photo_url || `./api/public/vacancies/${v.id}/photo`;
 }
 
 function getVacancyFileUrl(vacancyId, f) {
-  return f.data_url || `./api/public/vacancies/${vacancyId}/files/${f.id}`;
+  return f.data_url || f.file_url || `./api/public/vacancies/${vacancyId}/files/${f.id}`;
+}
+
+const GITHUB_SYNC_STORAGE_KEY = 'rozee_github_sync';
+
+function safeFileExt(name, fallback = '.bin') {
+  const m = String(name || '')
+    .toLowerCase()
+    .match(/\.[a-z0-9]{1,8}$/);
+  return m ? m[0] : fallback;
+}
+
+function getGithubSyncConfig() {
+  const base = state.githubConfig || {
+    owner: 'indukurunaveenreddy',
+    repo: 'rozee-consultancy',
+    branch: 'main',
+  };
+  try {
+    const raw = localStorage.getItem(GITHUB_SYNC_STORAGE_KEY);
+    if (!raw) return { ...base, token: '' };
+    const saved = JSON.parse(raw);
+    return {
+      owner: String(saved.owner || base.owner).trim(),
+      repo: String(saved.repo || base.repo).trim(),
+      branch: String(saved.branch || base.branch).trim() || 'main',
+      token: String(saved.token || '').trim(),
+    };
+  } catch {
+    return { ...base, token: '' };
+  }
+}
+
+function saveGithubSyncConfig(cfg) {
+  localStorage.setItem(GITHUB_SYNC_STORAGE_KEY, JSON.stringify(cfg));
+}
+
+function clearGithubSyncConfig() {
+  localStorage.removeItem(GITHUB_SYNC_STORAGE_KEY);
+}
+
+function updateGithubSyncUI() {
+  if (!state.staticMode) {
+    refs.openGithubSyncBtn.hidden = true;
+    refs.directSyncNotice.hidden = true;
+    refs.editorSyncNotice.hidden = true;
+    return;
+  }
+
+  const cfg = getGithubSyncConfig();
+  const connected = Boolean(cfg.token && cfg.owner && cfg.repo);
+
+  refs.openGithubSyncBtn.hidden = false;
+  refs.openGithubSyncBtn.textContent = connected
+    ? 'Public Sync: Connected'
+    : 'Setup Public Sync';
+
+  const msg = connected
+    ? `Connected to GitHub (${cfg.owner}/${cfg.repo}). Uploads publish live for every visitor (~30–60s build).`
+    : 'Connect your GitHub Token once so uploads publish publicly to everyone (otherwise saved in this browser only).';
+  const btnLabel = connected ? 'Change' : 'Setup Public Sync';
+
+  refs.directSyncText.textContent = msg;
+  refs.directConnectSyncBtn.textContent = btnLabel;
+  refs.directSyncNotice.hidden = false;
+
+  refs.editorSyncText.textContent = msg;
+  refs.editorConnectSyncBtn.textContent = btnLabel;
+  refs.editorSyncNotice.hidden = false;
+}
+
+async function ghApiRequest(cfg, endpoint, opts = {}) {
+  const headers = {
+    Authorization: `Bearer ${cfg.token}`,
+    Accept: opts.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
+  };
+  if (opts.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const url = `https://api.github.com${endpoint}`;
+  const res = await fetch(url, {
+    method: opts.method || 'GET',
+    headers,
+    cache: 'no-store',
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+  });
+  if (opts.raw) {
+    if (!res.ok) {
+      const err = new Error(`GitHub request failed (${res.status}).`);
+      err.status = res.status;
+      throw err;
+    }
+    return res.text();
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.message || `GitHub API error (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+function repoPathToRelativeDataUrl(repoPath) {
+  return repoPath.startsWith('public/') ? `./${repoPath.slice('public/'.length)}` : repoPath;
+}
+
+function relativeDataUrlToRepoPath(relUrl) {
+  if (!relUrl || typeof relUrl !== 'string' || !relUrl.startsWith('./data/uploads/')) {
+    return null;
+  }
+  return `public/${relUrl.slice(2)}`;
+}
+
+async function commitSiteUpdate(commitMessage, updaterFn) {
+  const cfg = getGithubSyncConfig();
+  if (!cfg.token || !cfg.owner || !cfg.repo) {
+    throw new Error('Connect a GitHub token first in Setup Public Sync.');
+  }
+  const repoPrefix = `/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`;
+  const refData = await ghApiRequest(
+    cfg,
+    `${repoPrefix}/git/ref/heads/${encodeURIComponent(cfg.branch)}`
+  );
+  const latestCommitSha = refData.object.sha;
+  const commitData = await ghApiRequest(cfg, `${repoPrefix}/git/commits/${latestCommitSha}`);
+  const baseTreeSha = commitData.tree.sha;
+
+  let overview = {};
+  try {
+    const rawOverview = await ghApiRequest(
+      cfg,
+      `${repoPrefix}/contents/public/data/site-overview.json?ref=${encodeURIComponent(cfg.branch)}`,
+      { raw: true }
+    );
+    overview = JSON.parse(rawOverview || '{}');
+  } catch (err) {
+    if (err.status !== 404) throw err;
+  }
+
+  if (!Array.isArray(overview.directImages)) overview.directImages = [];
+  if (!Array.isArray(overview.vacancies)) overview.vacancies = [];
+  if (!overview.settings) overview.settings = state.settings;
+  if (!overview.githubSync) {
+    overview.githubSync = { owner: cfg.owner, repo: cfg.repo, branch: cfg.branch };
+  }
+
+  const treeEntries = [];
+  const deletePaths = new Set();
+
+  async function uploadBlob(repoPath, base64Data) {
+    const blob = await ghApiRequest(cfg, `${repoPrefix}/git/blobs`, {
+      method: 'POST',
+      body: { content: base64Data, encoding: 'base64' },
+    });
+    treeEntries.push({
+      path: repoPath,
+      mode: '100644',
+      type: 'blob',
+      sha: blob.sha,
+    });
+  }
+
+  await updaterFn(overview, { uploadBlob, deletePaths });
+
+  for (const p of deletePaths) {
+    treeEntries.push({ path: p, mode: '100644', type: 'blob', sha: null });
+  }
+
+  treeEntries.push({
+    path: 'public/data/site-overview.json',
+    mode: '100644',
+    type: 'blob',
+    content: `${JSON.stringify(overview, null, 2)}\n`,
+  });
+
+  const newTree = await ghApiRequest(cfg, `${repoPrefix}/git/trees`, {
+    method: 'POST',
+    body: { base_tree: baseTreeSha, tree: treeEntries },
+  });
+
+  const newCommit = await ghApiRequest(cfg, `${repoPrefix}/git/commits`, {
+    method: 'POST',
+    body: {
+      message: commitMessage,
+      tree: newTree.sha,
+      parents: [latestCommitSha],
+    },
+  });
+
+  await ghApiRequest(
+    cfg,
+    `${repoPrefix}/git/refs/heads/${encodeURIComponent(cfg.branch)}`,
+    {
+      method: 'PATCH',
+      body: { sha: newCommit.sha },
+    }
+  );
+
+  return { cfg, commitSha: newCommit.sha, overview };
+}
+
+function startGithubDeployMonitor(cfg, commitSha) {
+  clearInterval(state.githubPollTimer);
+  refs.githubPublishStatus.className = 'form-banner is-success';
+  refs.githubPublishStatus.textContent =
+    'Committed to GitHub! Rebuilding GitHub Pages so everyone sees this update (~30–60s)...';
+  refs.githubPublishStatus.hidden = false;
+
+  let attempts = 0;
+  state.githubPollTimer = setInterval(async () => {
+    attempts += 1;
+    try {
+      const repoPrefix = `/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`;
+      const runs = await ghApiRequest(
+        cfg,
+        `${repoPrefix}/actions/runs?head_sha=${encodeURIComponent(commitSha)}&per_page=5`
+      );
+      const run = Array.isArray(runs.workflow_runs) ? runs.workflow_runs[0] : null;
+      if (run && run.status === 'completed') {
+        clearInterval(state.githubPollTimer);
+        state.githubPollTimer = null;
+        if (run.conclusion === 'success') {
+          state.pendingGithub.images = [];
+          state.pendingGithub.vacancies = [];
+          state.pendingGithub.deletedImageIds.clear();
+          state.pendingGithub.deletedVacancyIds.clear();
+          await fetchVacancies();
+          refs.githubPublishStatus.className = 'form-banner is-success';
+          refs.githubPublishStatus.textContent =
+            'Live on GitHub Pages! Uploaded items are now visible to everyone opening the website.';
+          showToast('Live on GitHub Pages for everyone!');
+        } else {
+          refs.githubPublishStatus.className = 'form-banner is-error';
+          refs.githubPublishStatus.textContent = `GitHub Pages deployment finished with status: ${run.conclusion}.`;
+        }
+        return;
+      }
+    } catch {
+      clearInterval(state.githubPollTimer);
+      state.githubPollTimer = null;
+      refs.githubPublishStatus.className = 'form-banner is-success';
+      refs.githubPublishStatus.textContent =
+        'Committed to GitHub! GitHub Pages rebuilds in ~30–60 seconds; refresh the page shortly to confirm live CDN output.';
+      return;
+    }
+
+    if (attempts >= 20) {
+      clearInterval(state.githubPollTimer);
+      state.githubPollTimer = null;
+      refs.githubPublishStatus.textContent =
+        'GitHub Pages build is taking longer than expected — refresh in a moment to view the updated CDN content.';
+    }
+  }, 5000);
 }
 
 function filterVacanciesLocally(allRows, todayStr) {
@@ -1101,7 +1379,19 @@ function readFileAsDataUrl(file) {
   });
 }
 
+function openGithubSyncModal() {
+  const cfg = getGithubSyncConfig();
+  refs.githubSyncBanner.hidden = true;
+  refs.githubSyncForm.elements.owner.value = cfg.owner || 'indukurunaveenreddy';
+  refs.githubSyncForm.elements.repo.value = cfg.repo || 'rozee-consultancy';
+  refs.githubSyncForm.elements.branch.value = cfg.branch || 'main';
+  refs.githubSyncForm.elements.token.value = cfg.token || '';
+  refs.githubSyncClearBtn.hidden = !cfg.token;
+  refs.githubSyncDialog.showModal();
+}
+
 function openEditorModal(vacancy = null) {
+  updateGithubSyncUI();
   refs.editorForm.reset();
   refs.editorBanner.hidden = true;
   resetDirtyGuard();
@@ -1166,7 +1456,7 @@ function openEditorModal(vacancy = null) {
 }
 
 function openDeleteConfirm(v) {
-  state.pendingDelete = { kind: 'vacancy', id: v.id };
+  state.pendingDelete = { kind: 'vacancy', id: v.id, item: v };
   refs.deleteDialogTitle.textContent = 'Remove Company Vacancy?';
   refs.confirmDeleteBtn.textContent = 'Remove Vacancy';
   refs.deleteDialogDesc.textContent = `This will remove "${v.role_title}" at ${v.company_name} (${v.vacancies_count} openings) from the Company Directory.`;
@@ -1174,7 +1464,7 @@ function openDeleteConfirm(v) {
 }
 
 function openDeleteImageConfirm(img) {
-  state.pendingDelete = { kind: 'image', id: img.id };
+  state.pendingDelete = { kind: 'image', id: img.id, item: img };
   const label = img.title || img.original_name || 'this direct image';
   refs.deleteDialogTitle.textContent = 'Remove Direct Website Image?';
   refs.confirmDeleteBtn.textContent = 'Remove Image';
@@ -1211,6 +1501,7 @@ function renderDirectUploadPreviews() {
 }
 
 function openDirectImageModal() {
+  updateGithubSyncUI();
   refs.directImageForm.reset();
   refs.directImageBanner.hidden = true;
   refs.directImageFiles.setCustomValidity('');
@@ -1223,6 +1514,23 @@ async function verifyVacancyToday(v) {
   try {
     if (state.staticMode) {
       const todayStr = state.today || getLocalTodayDate();
+      const cfg = getGithubSyncConfig();
+      if (!v.localOnly && cfg.token) {
+        const res = await commitSiteUpdate(
+          `Verify ${v.company_name} for ${todayStr}`,
+          async (overview) => {
+            const idx = overview.vacancies.findIndex((row) => String(row.id) === String(v.id));
+            if (idx >= 0) {
+              overview.vacancies[idx].verified_date = todayStr;
+              overview.vacancies[idx].updated_at = new Date().toISOString();
+            }
+          }
+        );
+        startGithubDeployMonitor(res.cfg, res.commitSha);
+        showToast(`Verified ${v.company_name} on GitHub Pages.`);
+        await fetchVacancies();
+        return;
+      }
       await putStaticItem('vacancies', {
         ...v,
         verified_date: todayStr,
@@ -1244,21 +1552,39 @@ async function verifyVacancyToday(v) {
 }
 
 async function loadStaticOverview() {
-  const res = await fetch('./data/site-overview.json', { cache: 'no-store' });
+  const res = await fetch(`./data/site-overview.json?t=${Date.now()}`, { cache: 'no-store' });
   const snapshot = res.ok ? await res.json() : {};
+  if (snapshot.githubSync && snapshot.githubSync.owner && snapshot.githubSync.repo) {
+    state.githubConfig = snapshot.githubSync;
+  }
   const todayStr = getLocalTodayDate();
   const [localImages, localVacancies] = await Promise.all([
     readStaticStore('direct_images'),
     readStaticStore('vacancies'),
   ]);
 
-  const baseVacancies = Array.isArray(snapshot.vacancies) ? snapshot.vacancies : [];
+  const baseVacancies = (Array.isArray(snapshot.vacancies) ? snapshot.vacancies : []).filter(
+    (v) => !state.pendingGithub.deletedVacancyIds.has(String(v.id))
+  );
+  const baseVacIds = new Set(baseVacancies.map((v) => String(v.id)));
+  state.pendingGithub.vacancies = state.pendingGithub.vacancies.filter(
+    (v) => !baseVacIds.has(String(v.id))
+  );
   const allVacancies = [
+    ...state.pendingGithub.vacancies,
     ...localVacancies.map((v) => ({ ...v, localOnly: true })),
     ...baseVacancies,
   ];
-  const baseImages = Array.isArray(snapshot.directImages) ? snapshot.directImages : [];
+
+  const baseImages = (Array.isArray(snapshot.directImages) ? snapshot.directImages : []).filter(
+    (img) => !state.pendingGithub.deletedImageIds.has(String(img.id))
+  );
+  const baseImgIds = new Set(baseImages.map((img) => String(img.id)));
+  state.pendingGithub.images = state.pendingGithub.images.filter(
+    (img) => !baseImgIds.has(String(img.id))
+  );
   const allImages = [
+    ...state.pendingGithub.images,
     ...localImages.map((img) => ({ ...img, localOnly: true })),
     ...baseImages,
   ].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
@@ -1295,6 +1621,7 @@ async function loadStaticOverview() {
   state.vacancies = filterVacanciesLocally(allVacancies, todayStr);
   state.directImages = allImages;
 
+  updateGithubSyncUI();
   renderConsultancySettings();
   renderMetrics();
   renderSectorControls();
@@ -1337,6 +1664,7 @@ async function fetchVacancies() {
     renderMetrics();
     renderSectorControls();
     renderVacancies();
+    updateGithubSyncUI();
   } catch (err) {
     if (err.status === 404 || err.status === 405 || err instanceof SyntaxError) {
       state.staticMode = true;
@@ -1600,6 +1928,67 @@ function bindEvents() {
   refs.emptyUploadImageBtn.addEventListener('click', openDirectImageModal);
   refs.openUploadVacancyBtn.addEventListener('click', () => openEditorModal(null));
   refs.emptyUploadBtn.addEventListener('click', () => openEditorModal(null));
+  refs.openGithubSyncBtn.addEventListener('click', openGithubSyncModal);
+  refs.directConnectSyncBtn.addEventListener('click', openGithubSyncModal);
+  refs.editorConnectSyncBtn.addEventListener('click', openGithubSyncModal);
+
+  refs.githubSyncClearBtn.addEventListener('click', () => {
+    clearGithubSyncConfig();
+    refs.githubSyncForm.elements.token.value = '';
+    refs.githubSyncClearBtn.hidden = true;
+    refs.githubSyncBanner.className = 'form-banner is-success';
+    refs.githubSyncBanner.textContent = 'GitHub token removed from this browser.';
+    refs.githubSyncBanner.hidden = false;
+    updateGithubSyncUI();
+  });
+
+  refs.githubSyncForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    refs.githubSyncBanner.hidden = true;
+    if (!refs.githubSyncForm.checkValidity()) {
+      refs.githubSyncForm.querySelectorAll('input').forEach((c) => {
+        if (!c.checkValidity()) c.dispatchEvent(new Event('invalid', { bubbles: false }));
+      });
+      refs.githubSyncForm.querySelector(':invalid')?.focus();
+      return;
+    }
+
+    const fd = new FormData(refs.githubSyncForm);
+    const nextCfg = {
+      owner: String(fd.get('owner') || '').trim(),
+      repo: String(fd.get('repo') || '').trim(),
+      branch: String(fd.get('branch') || 'main').trim() || 'main',
+      token: String(fd.get('token') || '').trim(),
+    };
+
+    refs.githubSyncSaveBtn.disabled = true;
+    const prevLabel = refs.githubSyncSaveBtn.textContent;
+    refs.githubSyncSaveBtn.textContent = 'Verifying...';
+
+    try {
+      const repoInfo = await ghApiRequest(
+        nextCfg,
+        `/repos/${encodeURIComponent(nextCfg.owner)}/${encodeURIComponent(nextCfg.repo)}`
+      );
+      if (!repoInfo.permissions?.push) {
+        throw new Error(
+          'Token does not have Contents write permission on this repository.'
+        );
+      }
+      saveGithubSyncConfig(nextCfg);
+      updateGithubSyncUI();
+      refs.githubSyncDialog.close();
+      showToast(`Connected to GitHub (${nextCfg.owner}/${nextCfg.repo}).`);
+    } catch (err) {
+      refs.githubSyncBanner.className = 'form-banner is-error';
+      refs.githubSyncBanner.textContent =
+        err.message || 'Could not verify GitHub token for this repository.';
+      refs.githubSyncBanner.hidden = false;
+    } finally {
+      refs.githubSyncSaveBtn.disabled = false;
+      refs.githubSyncSaveBtn.textContent = prevLabel;
+    }
+  });
 
   refs.toggleManageModeBtn.addEventListener('click', () => {
     state.manageMode = !state.manageMode;
@@ -1793,47 +2182,137 @@ function bindEvents() {
 
     try {
       if (state.staticMode) {
-        const localId = idVal || `local-${Date.now()}`;
-        const existingLocal = idVal
+        const ghCfg = getGithubSyncConfig();
+        const existingItem = idVal
           ? (state.vacancies || []).find((v) => String(v.id) === String(idVal))
           : null;
-        let photoDataUrl =
-          existingLocal && !state.editorRemovePhoto ? existingLocal.photo_data_url || '' : '';
-        let photoFilename =
-          existingLocal && !state.editorRemovePhoto ? existingLocal.photo_filename || '' : '';
-        if (state.editorPhotoFile && state.editorPhotoBase64) {
-          photoDataUrl = refs.editPhotoImg.src;
-          photoFilename = state.editorPhotoFile.name;
+        if (ghCfg.token && !existingItem?.localOnly) {
+          const vacId = String(idVal || `vac-${Date.now()}`);
+          const nowIso = new Date().toISOString();
+          let pendingRecord = null;
+          const commitRes = await commitSiteUpdate(
+            `${idVal ? 'Update' : 'Publish'} vacancy: ${payload.company_name}`,
+            async (overview, { uploadBlob, deletePaths }) => {
+              const curIdx = overview.vacancies.findIndex((v) => String(v.id) === vacId);
+              const cur = curIdx >= 0 ? overview.vacancies[curIdx] : null;
+              let photoUrl = cur && !state.editorRemovePhoto ? cur.photo_url || '' : '';
+              let photoFilename = cur && !state.editorRemovePhoto ? cur.photo_filename || '' : '';
+              if (state.editorRemovePhoto && cur?.photo_url) {
+                const oldP = relativeDataUrlToRepoPath(cur.photo_url);
+                if (oldP) deletePaths.add(oldP);
+              }
+              if (state.editorPhotoFile && state.editorPhotoBase64) {
+                if (cur?.photo_url) {
+                  const oldP = relativeDataUrlToRepoPath(cur.photo_url);
+                  if (oldP) deletePaths.add(oldP);
+                }
+                const pExt = safeFileExt(state.editorPhotoFile.name, '.png');
+                const repoPhotoPath = `public/data/uploads/vacancies/${vacId}-${Date.now()}${pExt}`;
+                await uploadBlob(repoPhotoPath, state.editorPhotoBase64);
+                photoUrl = repoPathToRelativeDataUrl(repoPhotoPath);
+                photoFilename = state.editorPhotoFile.name;
+              }
+              const keptFiles = [];
+              for (const f of cur?.files || []) {
+                if (state.editorRemoveFileIds.has(f.id)) {
+                  const oldFp = relativeDataUrlToRepoPath(f.file_url);
+                  if (oldFp) deletePaths.add(oldFp);
+                } else {
+                  keptFiles.push(f);
+                }
+              }
+              for (let i = 0; i < state.editorNewFiles.length; i += 1) {
+                const nf = state.editorNewFiles[i];
+                const fExt = safeFileExt(nf.name, '.pdf');
+                const fId = `vf-${Date.now()}-${i}`;
+                const repoFilePath = `public/data/uploads/files/${fId}${fExt}`;
+                await uploadBlob(repoFilePath, nf.dataBase64);
+                keptFiles.push({
+                  id: fId,
+                  original_name: nf.name,
+                  mime_type: nf.type,
+                  size_bytes: nf.size || 0,
+                  file_url: repoPathToRelativeDataUrl(repoFilePath),
+                });
+              }
+              const desc =
+                String(payload.description || '').trim() ||
+                (photoUrl || keptFiles.length > 0
+                  ? 'See attached company image and files for details.'
+                  : '');
+              const saved = {
+                ...payload,
+                id: vacId,
+                description: desc,
+                has_photo: photoUrl ? 1 : 0,
+                photo_filename: photoFilename,
+                photo_url: photoUrl,
+                files: keptFiles,
+                updated_at: nowIso,
+              };
+              if (curIdx >= 0) {
+                overview.vacancies[curIdx] = saved;
+              } else {
+                overview.vacancies.unshift(saved);
+              }
+              pendingRecord = {
+                ...saved,
+                photo_data_url:
+                  state.editorPhotoFile && state.editorPhotoBase64
+                    ? refs.editPhotoImg.src
+                    : existingItem?.photo_data_url || '',
+              };
+            }
+          );
+          state.pendingGithub.vacancies = [
+            pendingRecord,
+            ...state.pendingGithub.vacancies.filter((v) => String(v.id) !== vacId),
+          ];
+          startGithubDeployMonitor(commitRes.cfg, commitRes.commitSha);
+          showToast(
+            `Committed ${payload.company_name} to GitHub! Public for everyone in ~30–60s.`
+          );
+        } else {
+          const localId = idVal || `local-${Date.now()}`;
+          const existingLocal = existingItem;
+          let photoDataUrl =
+            existingLocal && !state.editorRemovePhoto ? existingLocal.photo_data_url || '' : '';
+          let photoFilename =
+            existingLocal && !state.editorRemovePhoto ? existingLocal.photo_filename || '' : '';
+          if (state.editorPhotoFile && state.editorPhotoBase64) {
+            photoDataUrl = refs.editPhotoImg.src;
+            photoFilename = state.editorPhotoFile.name;
+          }
+          const keptExisting = state.editorExistingFiles.filter(
+            (f) => !state.editorRemoveFileIds.has(f.id)
+          );
+          const newLocalFiles = state.editorNewFiles.map((nf, idx) => ({
+            id: `file-${Date.now()}-${idx}`,
+            original_name: nf.name,
+            mime_type: nf.type,
+            size_bytes: nf.size || 0,
+            data_url: `data:${nf.type || 'application/octet-stream'};base64,${nf.dataBase64}`,
+          }));
+          const allFiles = [...keptExisting, ...newLocalFiles];
+          const desc =
+            String(payload.description || '').trim() ||
+            (photoDataUrl || allFiles.length > 0
+              ? 'See attached company image and files for details.'
+              : '');
+          await putStaticItem('vacancies', {
+            ...payload,
+            id: localId,
+            description: desc,
+            has_photo: photoDataUrl ? 1 : 0,
+            photo_filename: photoFilename,
+            photo_data_url: photoDataUrl,
+            files: allFiles,
+            updated_at: new Date().toISOString(),
+          });
+          showToast(
+            'Saved in this browser only — connect GitHub token in Setup Public Sync so everyone sees it.'
+          );
         }
-        const keptExisting = state.editorExistingFiles.filter(
-          (f) => !state.editorRemoveFileIds.has(f.id)
-        );
-        const newLocalFiles = state.editorNewFiles.map((nf, idx) => ({
-          id: `file-${Date.now()}-${idx}`,
-          original_name: nf.name,
-          mime_type: nf.type,
-          size_bytes: nf.size || 0,
-          data_url: `data:${nf.type || 'application/octet-stream'};base64,${nf.dataBase64}`,
-        }));
-        const allFiles = [...keptExisting, ...newLocalFiles];
-        const desc =
-          String(payload.description || '').trim() ||
-          (photoDataUrl || allFiles.length > 0
-            ? 'See attached company image and files for details.'
-            : '');
-        await putStaticItem('vacancies', {
-          ...payload,
-          id: localId,
-          description: desc,
-          has_photo: photoDataUrl ? 1 : 0,
-          photo_filename: photoFilename,
-          photo_data_url: photoDataUrl,
-          files: allFiles,
-          updated_at: new Date().toISOString(),
-        });
-        showToast(
-          'Saved in this browser (static GitHub Pages preview; live multi-visitor sync needs the Node backend).'
-        );
       } else if (idVal) {
         await apiRequest(`./api/public/vacancies/${idVal}`, {
           method: 'PUT',
@@ -1930,6 +2409,44 @@ function bindEvents() {
         const now = new Date().toISOString();
         const todayStr = state.today || getLocalTodayDate();
         const count = state.directUploadFiles.length;
+        const ghCfg = getGithubSyncConfig();
+        if (ghCfg.token) {
+          const titleStr = String(fd.get('title') || '').trim();
+          const captionStr = String(fd.get('caption') || '').trim();
+          const pendingNew = [];
+          const commitRes = await commitSiteUpdate(
+            `Publish ${count} direct vacancy image(s)`,
+            async (overview, { uploadBlob }) => {
+              for (let i = 0; i < count; i += 1) {
+                const item = state.directUploadFiles[i];
+                const imgId = `img-${Date.now()}-${i}`;
+                const ext = safeFileExt(item.name, '.png');
+                const repoPath = `public/data/uploads/images/${imgId}${ext}`;
+                await uploadBlob(repoPath, item.dataBase64);
+                const record = {
+                  id: imgId,
+                  title: titleStr,
+                  caption: captionStr,
+                  original_name: item.name,
+                  mime_type: item.type,
+                  size_bytes: item.size || 0,
+                  posted_date: todayStr,
+                  created_at: now,
+                  image_url: repoPathToRelativeDataUrl(repoPath),
+                };
+                overview.directImages.unshift(record);
+                pendingNew.push({ ...record, data_url: item.dataUrl });
+              }
+            }
+          );
+          state.pendingGithub.images = [...pendingNew, ...state.pendingGithub.images];
+          state.directUploadFiles = [];
+          refs.directImageDialog.close();
+          startGithubDeployMonitor(commitRes.cfg, commitRes.commitSha);
+          showToast(`Committed ${count} image(s) to GitHub — live for everyone in ~30–60s.`);
+          await fetchVacancies();
+          return;
+        }
         for (let i = 0; i < count; i += 1) {
           const item = state.directUploadFiles[i];
           await putStaticItem('direct_images', {
@@ -1947,7 +2464,7 @@ function bindEvents() {
         state.directUploadFiles = [];
         refs.directImageDialog.close();
         showToast(
-          `Saved ${count} image(s) in this browser (static GitHub Pages preview; live multi-visitor sync needs the Node backend).`
+          `Saved ${count} image(s) in this browser only — setup GitHub Token so everyone sees uploads.`
         );
         await fetchVacancies();
         return;
@@ -1988,13 +2505,59 @@ function bindEvents() {
     if (action === 'delete' && pending) {
       try {
         if (state.staticMode) {
-          await deleteStaticItem(
-            pending.kind === 'image' ? 'direct_images' : 'vacancies',
-            pending.id
-          );
-          showToast(
-            pending.kind === 'image' ? 'Direct image removed.' : 'Company vacancy removed.'
-          );
+          const cfg = getGithubSyncConfig();
+          if (!pending.item?.localOnly && cfg.token) {
+            const targetId = String(pending.id);
+            const commitRes = await commitSiteUpdate(
+              `Remove ${pending.kind === 'image' ? 'direct image' : 'vacancy'} ${targetId}`,
+              async (overview, { deletePaths }) => {
+                if (pending.kind === 'image') {
+                  const found = overview.directImages.find((x) => String(x.id) === targetId);
+                  if (found?.image_url) {
+                    const p = relativeDataUrlToRepoPath(found.image_url);
+                    if (p) deletePaths.add(p);
+                  }
+                  overview.directImages = overview.directImages.filter(
+                    (x) => String(x.id) !== targetId
+                  );
+                } else {
+                  const found = overview.vacancies.find((x) => String(x.id) === targetId);
+                  if (found?.photo_url) {
+                    const p = relativeDataUrlToRepoPath(found.photo_url);
+                    if (p) deletePaths.add(p);
+                  }
+                  for (const f of found?.files || []) {
+                    const fp = relativeDataUrlToRepoPath(f.file_url);
+                    if (fp) deletePaths.add(fp);
+                  }
+                  overview.vacancies = overview.vacancies.filter(
+                    (x) => String(x.id) !== targetId
+                  );
+                }
+              }
+            );
+            if (pending.kind === 'image') {
+              state.pendingGithub.deletedImageIds.add(targetId);
+              state.pendingGithub.images = state.pendingGithub.images.filter(
+                (x) => String(x.id) !== targetId
+              );
+            } else {
+              state.pendingGithub.deletedVacancyIds.add(targetId);
+              state.pendingGithub.vacancies = state.pendingGithub.vacancies.filter(
+                (x) => String(x.id) !== targetId
+              );
+            }
+            startGithubDeployMonitor(commitRes.cfg, commitRes.commitSha);
+            showToast('Removal committed to GitHub — live update in ~30–60s.');
+          } else {
+            await deleteStaticItem(
+              pending.kind === 'image' ? 'direct_images' : 'vacancies',
+              pending.id
+            );
+            showToast(
+              pending.kind === 'image' ? 'Direct image removed.' : 'Company vacancy removed.'
+            );
+          }
         } else if (pending.kind === 'image') {
           await apiRequest(`./api/public/images/${pending.id}`, {
             method: 'DELETE',
