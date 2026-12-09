@@ -38,3 +38,8 @@ This repository includes [render.yaml](render.yaml) and [.node-version](.node-ve
 - Start command: `npm start`
 - Persistent storage (optional, recommended for production on Starter+ plan): attach a Render Disk at `/var/data` and set environment variable `DATA_DIR=/var/data`.
 
+## GitHub Pages (Static Frontend)
+
+[`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) deploys `public/` statically to GitHub Pages. Note that GitHub Pages runs without a Node.js backend, so candidate WhatsApp sharing (`wa.me/917799442170`) works directly, while live multi-visitor image/vacancy uploads require either committing files to `public/data/` or running the Node.js server (locally or on Render).
+
+

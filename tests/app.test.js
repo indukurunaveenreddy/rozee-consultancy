@@ -64,6 +64,11 @@ function dispatchHttp(server, reqPath, options = {}) {
 
     const res = new ServerResponse(req);
     res.assignSocket(socket);
+    socket.on('drain', () => {
+      if (!res.destroyed && !res.writableEnded) {
+        res.emit('drain');
+      }
+    });
 
     const chunks = [];
     const origWrite = res.write.bind(res);
@@ -561,5 +566,10 @@ describe('Rozee Consultancy Unified Portal', () => {
         process.env.DATA_DIR = prevDataDir;
       }
     }
+
+    const staticOverview = await request('/data/site-overview.json');
+    assert.equal(staticOverview.res.statusCode, 200);
+    assert.equal(staticOverview.json.settings.admin_display_name, 'Narayana Reddy Nangi');
+    assert.equal(staticOverview.json.settings.whatsapp_number, '7799442170');
   });
 });

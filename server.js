@@ -206,12 +206,18 @@ function createAppServer(options = {}) {
       setSecurityHeaders(res, null);
       res.writeHead(200, {
         'Content-Type': mimeType,
+        'Content-Length': String(stat.size),
         'Cache-Control': 'no-cache',
       });
       if (req.method === 'HEAD') {
         res.end();
       } else {
-        fs.createReadStream(filePath).pipe(res);
+        fs.createReadStream(filePath)
+          .on('error', () => {
+            if (!res.headersSent) res.writeHead(500);
+            res.end();
+          })
+          .pipe(res);
       }
     } catch (err) {
       console.error('[Server Error]', err);

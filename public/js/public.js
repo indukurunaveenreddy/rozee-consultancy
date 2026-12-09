@@ -13,6 +13,7 @@ import {
 import { initResponsiveNavbar } from './navbar.js';
 
 const state = {
+  staticMode: false,
   today: '',
   settings: {},
   stats: {},
@@ -157,6 +158,131 @@ const ALLOWED_RESUME_EXT_RE = /\.(pdf|doc|docx)$/i;
 const ALLOWED_PHOTO_EXT_RE = /\.(png|jpe?g|webp)$/i;
 const ALLOWED_COMPANY_FILE_EXT_RE = /\.(pdf|docx?|xlsx?|csv|txt)$/i;
 
+const STATIC_DB_NAME = 'rozeeStaticPortal';
+let staticDbPromise = null;
+
+function getLocalTodayDate() {
+  return new Date().toLocaleDateString('en-CA');
+}
+
+function openStaticDb() {
+  if (!('indexedDB' in window)) {
+    return Promise.resolve(null);
+  }
+  if (!staticDbPromise) {
+    staticDbPromise = new Promise((resolve) => {
+      const req = indexedDB.open(STATIC_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('direct_images')) {
+          db.createObjectStore('direct_images', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('vacancies')) {
+          db.createObjectStore('vacancies', { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    });
+  }
+  return staticDbPromise;
+}
+
+async function readStaticStore(storeName) {
+  const db = await openStaticDb();
+  if (!db) return [];
+  return new Promise((resolve) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).getAll();
+    req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+    req.onerror = () => resolve([]);
+  });
+}
+
+async function putStaticItem(storeName, item) {
+  const db = await openStaticDb();
+  if (!db) return;
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).put(item);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(new Error('Could not save item locally in this browser.'));
+  });
+}
+
+async function deleteStaticItem(storeName, id) {
+  const db = await openStaticDb();
+  if (!db) return;
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(new Error('Could not remove local item.'));
+  });
+}
+
+function getDirectImageUrl(img) {
+  return img.data_url || `./api/public/images/${img.id}`;
+}
+
+function getVacancyPhotoUrl(v) {
+  return v.photo_data_url || `./api/public/vacancies/${v.id}/photo`;
+}
+
+function getVacancyFileUrl(vacancyId, f) {
+  return f.data_url || `./api/public/vacancies/${vacancyId}/files/${f.id}`;
+}
+
+function filterVacanciesLocally(allRows, todayStr) {
+  const weekAgoStr = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA');
+  const q = state.filters.q.trim().toLowerCase();
+  const filtered = allRows.filter((row) => {
+    if (state.filters.sector && state.filters.sector !== 'All' && row.company_sector !== state.filters.sector) {
+      return false;
+    }
+    if (state.filters.workMode && state.filters.workMode !== 'All' && row.work_mode !== state.filters.workMode) {
+      return false;
+    }
+    if (state.filters.dateScope === 'today' && row.verified_date !== todayStr) {
+      return false;
+    }
+    if (state.filters.dateScope === 'week' && row.verified_date < weekAgoStr) {
+      return false;
+    }
+    if (q) {
+      const hay = [
+        row.company_name,
+        row.company_sector,
+        row.role_title,
+        row.location,
+        row.skills,
+        row.qualification,
+        row.experience_range,
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (state.filters.sort === 'seats') {
+    filtered.sort((a, b) => b.vacancies_count - a.vacancies_count);
+  } else if (state.filters.sort === 'company') {
+    filtered.sort((a, b) => a.company_name.localeCompare(b.company_name));
+  } else if (state.filters.sort === 'urgent') {
+    filtered.sort((a, b) => {
+      const scoreA = a.status === 'Urgent' ? 0 : 1;
+      const scoreB = b.status === 'Urgent' ? 0 : 1;
+      if (scoreA !== scoreB) return scoreA - scoreB;
+      return (b.verified_date || '').localeCompare(a.verified_date || '');
+    });
+  } else {
+    filtered.sort((a, b) => (b.verified_date || '').localeCompare(a.verified_date || ''));
+  }
+  return filtered;
+}
+
 function getWhatsAppDigits() {
   const raw = String(
     state.settings.whatsapp_number || state.settings.contact_phone || '7799442170'
@@ -297,7 +423,7 @@ function buildVacancyCard(v) {
     const sizeKb = Math.max(1, Math.round((Number(f.size_bytes) || 0) / 1024));
     return el('a', {
       className: 'vacancy-file-link',
-      href: `/api/public/vacancies/${v.id}/files/${f.id}`,
+      href: getVacancyFileUrl(v.id, f),
       download: f.original_name,
       textContent: `📄 ${f.original_name} (${sizeKb} KB)`,
     });
@@ -337,14 +463,14 @@ function buildVacancyCard(v) {
               'aria-label': `Enlarge image for ${v.company_name} — ${v.role_title}`,
               onClick: () =>
                 openLightbox({
-                  src: `/api/public/vacancies/${v.id}/photo`,
+                  src: getVacancyPhotoUrl(v),
                   title: `${v.company_name} — ${v.role_title}`,
                   caption: `${v.vacancies_count} vacancies • ${v.location}`,
                   downloadName: v.photo_filename || `vacancy-${v.id}.png`,
                 }),
             }, [
               el('img', {
-                src: `/api/public/vacancies/${v.id}/photo`,
+                src: getVacancyPhotoUrl(v),
                 alt: `${v.company_name} — ${v.role_title} vacancy notice`,
                 loading: 'lazy',
               }),
@@ -518,10 +644,16 @@ function openLightbox({ src, title, caption = '', downloadName = 'vacancy-image'
   refs.lightboxCaption.hidden = !caption;
   refs.lightboxImg.src = src;
   refs.lightboxImg.alt = title || 'Vacancy poster';
-  refs.lightboxRawLink.setAttribute('href', src);
+  const isData = src.startsWith('data:');
+  refs.lightboxRawLink.hidden = isData;
+  if (!isData) {
+    refs.lightboxRawLink.setAttribute('href', src);
+  }
   refs.lightboxDownloadLink.setAttribute('href', src);
   refs.lightboxDownloadLink.setAttribute('download', downloadName);
-  const fullUrl = new URL(src, window.location.origin).toString();
+  const fullUrl = isData
+    ? window.location.href
+    : new URL(src, window.location.href).toString();
   refs.lightboxWhatsappLink.setAttribute(
     'href',
     buildWhatsAppLink(
@@ -541,10 +673,13 @@ function renderDirectImages() {
 
   refs.directImagesBoard.hidden = false;
   const cards = images.map((img, idx) => {
-    const imgUrl = `/api/public/images/${img.id}`;
+    const imgUrl = getDirectImageUrl(img);
     const displayTitle =
       img.title || img.original_name.replace(/\.[^.]+$/, '') || 'Daily Vacancy Image';
-    const fullUrl = new URL(imgUrl, window.location.origin).toString();
+    const isDataUrl = imgUrl.startsWith('data:');
+    const shareUrl = isDataUrl
+      ? window.location.href
+      : new URL(imgUrl, window.location.href).toString();
 
     const imgAttrs = {
       src: imgUrl,
@@ -576,6 +711,13 @@ function renderDirectImages() {
         ),
         el('div', { style: 'margin-block-start:0.65rem;' }, [
           el('div', { className: 'direct-image-title', textContent: displayTitle }),
+          img.localOnly
+            ? el('span', {
+                className: 'badge badge-neutral',
+                style: 'margin-block-start:0.25rem;',
+                textContent: 'Browser Preview Only',
+              })
+            : null,
           img.caption
             ? el('p', { className: 'direct-image-caption', textContent: img.caption })
             : null,
@@ -587,30 +729,48 @@ function renderDirectImages() {
         ]),
       ]),
       el('div', { className: 'direct-image-actions' }, [
-        el('a', {
-          className: 'btn btn-secondary btn-sm',
-          href: imgUrl,
-          target: '_blank',
-          rel: 'noopener noreferrer',
-          textContent: 'Open Image',
-        }),
+        isDataUrl
+          ? el('button', {
+              type: 'button',
+              className: 'btn btn-secondary btn-sm',
+              textContent: 'View Full Size',
+              onClick: () =>
+                openLightbox({
+                  src: imgUrl,
+                  title: displayTitle,
+                  caption: img.caption || '',
+                  downloadName: img.original_name || `image-${img.id}.png`,
+                }),
+            })
+          : el('a', {
+              className: 'btn btn-secondary btn-sm',
+              href: imgUrl,
+              target: '_blank',
+              rel: 'noopener noreferrer',
+              textContent: 'Open Image',
+            }),
         el('button', {
           type: 'button',
           className: 'btn btn-secondary btn-sm',
           textContent: 'Copy Link',
           onClick: async () => {
             try {
-              await navigator.clipboard.writeText(fullUrl);
-              showToast('Direct image URL copied to clipboard.');
+              await navigator.clipboard.writeText(shareUrl);
+              showToast('Link copied to clipboard.');
             } catch {
-              window.open(imgUrl, '_blank', 'noopener,noreferrer');
+              openLightbox({
+                src: imgUrl,
+                title: displayTitle,
+                caption: img.caption || '',
+                downloadName: img.original_name || `image-${img.id}.png`,
+              });
             }
           },
         }),
         el('a', {
           className: 'btn btn-whatsapp btn-sm',
           href: buildWhatsAppLink(
-            `Hello, I am interested in this vacancy image (${displayTitle}): ${fullUrl}`
+            `Hello, I am interested in this vacancy image (${displayTitle}): ${shareUrl}`
           ),
           target: '_blank',
           rel: 'noopener noreferrer',
@@ -709,7 +869,7 @@ function openDetailModal(v) {
     v.has_photo
       ? el('div', { className: 'detail-photo-wrap' }, [
           el('img', {
-            src: `/api/public/vacancies/${v.id}/photo`,
+            src: getVacancyPhotoUrl(v),
             alt: `${v.company_name} — ${v.role_title} vacancy poster`,
           }),
         ])
@@ -770,7 +930,7 @@ function openDetailModal(v) {
             const sizeKb = Math.max(1, Math.round((Number(f.size_bytes) || 0) / 1024));
             return el('a', {
               className: 'btn btn-secondary btn-sm',
-              href: `/api/public/vacancies/${v.id}/files/${f.id}`,
+              href: getVacancyFileUrl(v.id, f),
               download: f.original_name,
               textContent: `Download ${f.original_name} (${sizeKb} KB)`,
             });
@@ -873,7 +1033,7 @@ function renderEditorFilesList(vacancyId) {
     items.push(
       el('div', { className: 'editor-file-item' }, [
         el('a', {
-          href: `/api/public/vacancies/${vacancyId}/files/${ef.id}`,
+          href: getVacancyFileUrl(vacancyId, ef),
           download: ef.original_name,
           textContent: `Saved: ${ef.original_name} (${sizeKb} KB)`,
         }),
@@ -987,7 +1147,10 @@ function openEditorModal(vacancy = null) {
 
     if (vacancy.has_photo) {
       state.editorHasExistingPhoto = true;
-      refs.editPhotoImg.src = `/api/public/vacancies/${vacancy.id}/photo?v=${encodeURIComponent(vacancy.updated_at || '')}`;
+      const baseSrc = getVacancyPhotoUrl(vacancy);
+      refs.editPhotoImg.src = baseSrc.startsWith('data:')
+        ? baseSrc
+        : `${baseSrc}?v=${encodeURIComponent(vacancy.updated_at || '')}`;
       refs.editPhotoName.textContent = `Current: ${vacancy.photo_filename || 'Uploaded photo'}`;
       refs.editPhotoPreview.hidden = false;
     }
@@ -1058,7 +1221,18 @@ function openDirectImageModal() {
 
 async function verifyVacancyToday(v) {
   try {
-    await apiRequest(`/api/public/vacancies/${v.id}/verify`, {
+    if (state.staticMode) {
+      const todayStr = state.today || getLocalTodayDate();
+      await putStaticItem('vacancies', {
+        ...v,
+        verified_date: todayStr,
+        updated_at: new Date().toISOString(),
+      });
+      showToast(`Verified ${v.company_name} (${v.role_title}) in this browser.`);
+      await fetchVacancies();
+      return;
+    }
+    await apiRequest(`./api/public/vacancies/${v.id}/verify`, {
       method: 'PATCH',
       body: {},
     });
@@ -1067,6 +1241,64 @@ async function verifyVacancyToday(v) {
   } catch (err) {
     showToast(err.message);
   }
+}
+
+async function loadStaticOverview() {
+  const res = await fetch('./data/site-overview.json', { cache: 'no-store' });
+  const snapshot = res.ok ? await res.json() : {};
+  const todayStr = getLocalTodayDate();
+  const [localImages, localVacancies] = await Promise.all([
+    readStaticStore('direct_images'),
+    readStaticStore('vacancies'),
+  ]);
+
+  const baseVacancies = Array.isArray(snapshot.vacancies) ? snapshot.vacancies : [];
+  const allVacancies = [
+    ...localVacancies.map((v) => ({ ...v, localOnly: true })),
+    ...baseVacancies,
+  ];
+  const baseImages = Array.isArray(snapshot.directImages) ? snapshot.directImages : [];
+  const allImages = [
+    ...localImages.map((img) => ({ ...img, localOnly: true })),
+    ...baseImages,
+  ].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+
+  const companies = new Set();
+  const sectors = new Set();
+  let totalOpenSeats = 0;
+  let updatedTodayCount = 0;
+  let updatedTodaySeats = 0;
+  for (const row of allVacancies) {
+    companies.add(String(row.company_name || '').toLowerCase());
+    if (row.company_sector) sectors.add(row.company_sector);
+    const seats = Number(row.vacancies_count) || 0;
+    totalOpenSeats += seats;
+    if (row.verified_date === todayStr) {
+      updatedTodayCount += 1;
+      updatedTodaySeats += seats;
+    }
+  }
+
+  state.today = todayStr;
+  state.settings = snapshot.settings || state.settings;
+  state.stats = {
+    activeListings: allVacancies.length,
+    activeCompanies: companies.size,
+    totalOpenSeats,
+    updatedTodayCount,
+    updatedTodaySeats,
+    sectorsCount: sectors.size,
+    directImagesCount: allImages.length,
+    lastUpdatedAt: new Date().toISOString(),
+  };
+  state.sectors = Array.from(sectors).sort((a, b) => a.localeCompare(b));
+  state.vacancies = filterVacanciesLocally(allVacancies, todayStr);
+  state.directImages = allImages;
+
+  renderConsultancySettings();
+  renderMetrics();
+  renderSectorControls();
+  renderVacancies();
 }
 
 async function fetchVacancies() {
@@ -1083,8 +1315,17 @@ async function fetchVacancies() {
   }
   if (state.filters.sort) params.set('sort', state.filters.sort);
 
+  if (state.staticMode) {
+    try {
+      await loadStaticOverview();
+    } catch (err) {
+      showToast(err.message || 'Could not load site directory.');
+    }
+    return;
+  }
+
   try {
-    const data = await apiRequest(`/api/public/overview?${params.toString()}`);
+    const data = await apiRequest(`./api/public/overview?${params.toString()}`);
     state.today = data.today;
     state.settings = data.settings;
     state.stats = data.stats;
@@ -1097,6 +1338,11 @@ async function fetchVacancies() {
     renderSectorControls();
     renderVacancies();
   } catch (err) {
+    if (err.status === 404 || err.status === 405 || err instanceof SyntaxError) {
+      state.staticMode = true;
+      await loadStaticOverview().catch((e) => showToast(e.message));
+      return;
+    }
     showToast(err.message || 'Could not load daily vacancies.');
   }
 }
@@ -1198,19 +1444,27 @@ async function submitCandidateForm(formEl, bannerEl, submitBtn, fileUI, targetLa
   submitBtn.textContent = 'Preparing & Saving...';
 
   try {
-    if (selectedFile) {
-      const dataBase64 = await readFileAsBase64(selectedFile);
-      payload.resume_file = {
-        name: selectedFile.name,
-        type: selectedFile.type,
-        dataBase64,
+    let result;
+    if (state.staticMode) {
+      result = {
+        vacancyLabel: targetLabel || 'General Candidate Registration',
+        message: 'Your details are prepared for direct WhatsApp sharing.',
       };
-    }
+    } else {
+      if (selectedFile) {
+        const dataBase64 = await readFileAsBase64(selectedFile);
+        payload.resume_file = {
+          name: selectedFile.name,
+          type: selectedFile.type,
+          dataBase64,
+        };
+      }
 
-    const result = await apiRequest('/api/public/applications', {
-      method: 'POST',
-      body: payload,
-    });
+      result = await apiRequest('./api/public/applications', {
+        method: 'POST',
+        body: payload,
+      });
+    }
 
     const waText = buildCandidateWhatsAppMessage(
       payload,
@@ -1538,14 +1792,56 @@ function bindEvents() {
     refs.editorSaveBtn.textContent = 'Uploading...';
 
     try {
-      if (idVal) {
-        await apiRequest(`/api/public/vacancies/${idVal}`, {
+      if (state.staticMode) {
+        const localId = idVal || `local-${Date.now()}`;
+        const existingLocal = idVal
+          ? (state.vacancies || []).find((v) => String(v.id) === String(idVal))
+          : null;
+        let photoDataUrl =
+          existingLocal && !state.editorRemovePhoto ? existingLocal.photo_data_url || '' : '';
+        let photoFilename =
+          existingLocal && !state.editorRemovePhoto ? existingLocal.photo_filename || '' : '';
+        if (state.editorPhotoFile && state.editorPhotoBase64) {
+          photoDataUrl = refs.editPhotoImg.src;
+          photoFilename = state.editorPhotoFile.name;
+        }
+        const keptExisting = state.editorExistingFiles.filter(
+          (f) => !state.editorRemoveFileIds.has(f.id)
+        );
+        const newLocalFiles = state.editorNewFiles.map((nf, idx) => ({
+          id: `file-${Date.now()}-${idx}`,
+          original_name: nf.name,
+          mime_type: nf.type,
+          size_bytes: nf.size || 0,
+          data_url: `data:${nf.type || 'application/octet-stream'};base64,${nf.dataBase64}`,
+        }));
+        const allFiles = [...keptExisting, ...newLocalFiles];
+        const desc =
+          String(payload.description || '').trim() ||
+          (photoDataUrl || allFiles.length > 0
+            ? 'See attached company image and files for details.'
+            : '');
+        await putStaticItem('vacancies', {
+          ...payload,
+          id: localId,
+          description: desc,
+          has_photo: photoDataUrl ? 1 : 0,
+          photo_filename: photoFilename,
+          photo_data_url: photoDataUrl,
+          files: allFiles,
+          updated_at: new Date().toISOString(),
+        });
+        showToast(
+          'Saved in this browser (static GitHub Pages preview; live multi-visitor sync needs the Node backend).'
+        );
+      } else if (idVal) {
+        await apiRequest(`./api/public/vacancies/${idVal}`, {
           method: 'PUT',
           body: payload,
         });
         showToast(`Updated ${payload.company_name} — ${payload.role_title}.`);
       } else {
-        await apiRequest('/api/public/vacancies', {
+        await apiRequest('./api/public/vacancies', {
           method: 'POST',
           body: payload,
         });
@@ -1630,7 +1926,34 @@ function bindEvents() {
 
     try {
       const fd = new FormData(refs.directImageForm);
-      const res = await apiRequest('/api/public/images', {
+      if (state.staticMode) {
+        const now = new Date().toISOString();
+        const todayStr = state.today || getLocalTodayDate();
+        const count = state.directUploadFiles.length;
+        for (let i = 0; i < count; i += 1) {
+          const item = state.directUploadFiles[i];
+          await putStaticItem('direct_images', {
+            id: `img-${Date.now()}-${i}`,
+            title: String(fd.get('title') || '').trim(),
+            caption: String(fd.get('caption') || '').trim(),
+            original_name: item.name,
+            mime_type: item.type,
+            size_bytes: item.size || 0,
+            posted_date: todayStr,
+            created_at: now,
+            data_url: item.dataUrl,
+          });
+        }
+        state.directUploadFiles = [];
+        refs.directImageDialog.close();
+        showToast(
+          `Saved ${count} image(s) in this browser (static GitHub Pages preview; live multi-visitor sync needs the Node backend).`
+        );
+        await fetchVacancies();
+        return;
+      }
+
+      const res = await apiRequest('./api/public/images', {
         method: 'POST',
         body: {
           title: fd.get('title') || '',
@@ -1664,13 +1987,21 @@ function bindEvents() {
 
     if (action === 'delete' && pending) {
       try {
-        if (pending.kind === 'image') {
-          await apiRequest(`/api/public/images/${pending.id}`, {
+        if (state.staticMode) {
+          await deleteStaticItem(
+            pending.kind === 'image' ? 'direct_images' : 'vacancies',
+            pending.id
+          );
+          showToast(
+            pending.kind === 'image' ? 'Direct image removed.' : 'Company vacancy removed.'
+          );
+        } else if (pending.kind === 'image') {
+          await apiRequest(`./api/public/images/${pending.id}`, {
             method: 'DELETE',
           });
           showToast('Direct website image removed.');
         } else {
-          await apiRequest(`/api/public/vacancies/${pending.id}`, {
+          await apiRequest(`./api/public/vacancies/${pending.id}`, {
             method: 'DELETE',
           });
           showToast('Company vacancy removed.');
