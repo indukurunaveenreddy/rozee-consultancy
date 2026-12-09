@@ -1,0 +1,163 @@
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Typography */
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* Raw Light Tokens */
+  --bg-light: #F6F4EF;
+  --surface-light: #FFFFFF;
+  --surface-muted-light: #EDE9E0;
+  --surface-elevated-light: #FFFFFF;
+  --ink-light: #141D2B;
+  --ink-muted-light: #4A5568;
+  --border-light: #CFC8BA;
+  --input-border-light: #6F6A5F;
+  --brand-light: #0D5C46;
+  --brand-hover-light: #094534;
+  --brand-ink-light: #FFFFFF;
+  --brand-tint-light: #E4F2ED;
+  --accent-light: #9A4D09;
+  --accent-tint-light: #FEF2E1;
+  --danger-light: #B42318;
+  --danger-tint-light: #FEECEB;
+  --success-light: #0E6B47;
+  --success-tint-light: #E6F6EE;
+  --focus-light: #0D5C46;
+  --shadow-light: 0 1px 2px rgba(20, 29, 43, 0.06), 0 8px 24px rgba(20, 29, 43, 0.06);
+
+  /* Raw Dark Tokens */
+  --bg-dark: #0F141C;
+  --surface-dark: #171F2B;
+  --surface-muted-dark: #1F2938;
+  --surface-elevated-dark: #1B2432;
+  --ink-dark: #F1F4F8;
+  --ink-muted-dark: #AEBACB;
+  --border-dark: #344156;
+  --input-border-dark: #74849E;
+  --brand-dark: #38BD94;
+  --brand-hover-dark: #4FD1A8;
+  --brand-ink-dark: #062119;
+  --brand-tint-dark: #12332A;
+  --accent-dark: #F4B252;
+  --accent-tint-dark: #352512;
+  --danger-dark: #F97066;
+  --danger-tint-dark: #381816;
+  --success-dark: #4ADE80;
+  --success-tint-dark: #122F22;
+  --focus-dark: #5EEAD4;
+  --shadow-dark: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.4);
+
+  /* Fallback defaults (Light) */
+  --bg: var(--bg-light);
+  --surface: var(--surface-light);
+  --surface-muted: var(--surface-muted-light);
+  --surface-elevated: var(--surface-elevated-light);
+  --ink: var(--ink-light);
+  --ink-muted: var(--ink-muted-light);
+  --border: var(--border-light);
+  --input-border: var(--input-border-light);
+  --brand: var(--brand-light);
+  --brand-hover: var(--brand-hover-light);
+  --brand-ink: var(--brand-ink-light);
+  --brand-tint: var(--brand-tint-light);
+  --accent: var(--accent-light);
+  --accent-tint: var(--accent-tint-light);
+  --danger: var(--danger-light);
+  --danger-tint: var(--danger-tint-light);
+  --success: var(--success-light);
+  --success-tint: var(--success-tint-light);
+  --focus-ring: var(--focus-light);
+  --shadow-card: var(--shadow-light);
+
+  /* Spacing & Radius */
+  --radius-sm: 0.45rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.125rem;
+  --container-max: 76rem;
+
+  /* Adaptive Scrollbar */
+  --scrollbar-track: var(--surface-muted);
+  --scrollbar-thumb: var(--input-border);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  accent-color: var(--brand);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: var(--bg-dark);
+    --surface: var(--surface-dark);
+    --surface-muted: var(--surface-muted-dark);
+    --surface-elevated: var(--surface-elevated-dark);
+    --ink: var(--ink-dark);
+    --ink-muted: var(--ink-muted-dark);
+    --border: var(--border-dark);
+    --input-border: var(--input-border-dark);
+    --brand: var(--brand-dark);
+    --brand-hover: var(--brand-hover-dark);
+    --brand-ink: var(--brand-ink-dark);
+    --brand-tint: var(--brand-tint-dark);
+    --accent: var(--accent-dark);
+    --accent-tint: var(--accent-tint-dark);
+    --danger: var(--danger-dark);
+    --danger-tint: var(--danger-tint-dark);
+    --success: var(--success-dark);
+    --success-tint: var(--success-tint-dark);
+    --focus-ring: var(--focus-dark);
+    --shadow-card: var(--shadow-dark);
+  }
+}
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --bg: light-dark(var(--bg-light), var(--bg-dark));
+    --surface: light-dark(var(--surface-light), var(--surface-dark));
+    --surface-muted: light-dark(var(--surface-muted-light), var(--surface-muted-dark));
+    --surface-elevated: light-dark(var(--surface-elevated-light), var(--surface-elevated-dark));
+    --ink: light-dark(var(--ink-light), var(--ink-dark));
+    --ink-muted: light-dark(var(--ink-muted-light), var(--ink-muted-dark));
+    --border: light-dark(var(--border-light), var(--border-dark));
+    --input-border: light-dark(var(--input-border-light), var(--input-border-dark));
+    --brand: light-dark(var(--brand-light), var(--brand-dark));
+    --brand-hover: light-dark(var(--brand-hover-light), var(--brand-hover-dark));
+    --brand-ink: light-dark(var(--brand-ink-light), var(--brand-ink-dark));
+    --brand-tint: light-dark(var(--brand-tint-light), var(--brand-tint-dark));
+    --accent: light-dark(var(--accent-light), var(--accent-dark));
+    --accent-tint: light-dark(var(--accent-tint-light), var(--accent-tint-dark));
+    --danger: light-dark(var(--danger-light), var(--danger-dark));
+    --danger-tint: light-dark(var(--danger-tint-light), var(--danger-tint-dark));
+    --success: light-dark(var(--success-light), var(--success-dark));
+    --success-tint: light-dark(var(--success-tint-light), var(--success-tint-dark));
+    --focus-ring: light-dark(var(--focus-light), var(--focus-dark));
+    --shadow-card: light-dark(var(--shadow-light), var(--shadow-dark));
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --bg: Canvas;
+    --surface: Canvas;
+    --surface-muted: Canvas;
+    --surface-elevated: Canvas;
+    --ink: CanvasText;
+    --ink-muted: GrayText;
+    --border: CanvasText;
+    --input-border: CanvasText;
+    --brand: Highlight;
+    --brand-ink: HighlightText;
+    --accent: Highlight;
+    --danger: LinkText;
+    --focus-ring: Highlight;
+    --shadow-card: none;
+  }
+}

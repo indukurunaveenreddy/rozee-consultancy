@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script nonce="__CSP_NONCE__">
+    try {
+      const savedScheme = localStorage.getItem('color-scheme');
+      if (savedScheme === 'light' || savedScheme === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+    } catch {}
+  </script>
+  <title>Rozee Consultancy | Daily Company Vacancies &amp; Recruitment Desk</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles/tokens.css">
+  <link rel="stylesheet" href="/styles/base.css">
+  <link rel="stylesheet" href="/styles/public.css">
+</head>
+<body>
+  <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="site-logo" href="/">
+        <img class="brand-logo-img" src="/images/logo.svg" alt="" width="41" height="41">
+        <span class="brand-text">
+          <span class="brand-name" id="header-brand-name">Rozee Consultancy</span>
+          <span class="brand-sub" id="header-brand-sub">Daily Hiring Desk</span>
+        </span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <button
+          class="menu-button"
+          type="button"
+          popovertarget="site-menu"
+          popovertargetaction="toggle"
+          aria-controls="site-menu"
+        >
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 7h16M4 12h16M4 17h16"/>
+          </svg>
+          <span>Menu</span>
+        </button>
+
+        <ul id="site-menu" class="site-menu" popover="auto">
+          <li><a href="#vacancies" aria-current="page">Daily Vacancies</a></li>
+          <li><a href="#services">How We Work</a></li>
+          <li><a href="#contact">Consultancy Desk</a></li>
+          <li><a href="#contact" class="nav-cta">Share Resume</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero-section">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="dispatch-pill">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span id="dispatch-date-text">Daily Vacancy Dispatch • Loading...</span>
+          </div>
+
+          <h1 id="main-heading" tabindex="-1">Verified Company Vacancies Updated Daily</h1>
+          <p class="hero-subtitle" id="hero-subtitle">
+            Fresh corporate openings updated every day by our recruitment desk. Explore verified companies, active seat counts, and apply directly through our consultants.
+          </p>
+
+          <div class="hero-actions">
+            <a href="#vacancies" class="btn btn-primary">Explore Today's Openings</a>
+            <a href="#contact" class="btn btn-secondary">Submit Profile to Consultant</a>
+          </div>
+        </div>
+
+        <div class="hero-metrics" aria-label="Daily vacancy highlights">
+          <div class="metric-card is-highlight">
+            <span class="metric-value tabular" id="stat-today-count">—</span>
+            <span class="metric-label">Companies Updated Today</span>
+            <span class="metric-sub tabular" id="stat-today-seats">Fresh daily verification</span>
+          </div>
+
+          <div class="metric-card">
+            <span class="metric-value tabular" id="stat-open-seats">—</span>
+            <span class="metric-label">Total Open Vacancies</span>
+            <span class="metric-sub" id="stat-active-listings">Across verified firms</span>
+          </div>
+
+          <div class="metric-card">
+            <span class="metric-value tabular" id="stat-companies-count">—</span>
+            <span class="metric-label">Hiring Companies</span>
+            <span class="metric-sub">Direct employer mandates</span>
+          </div>
+
+          <div class="metric-card">
+            <span class="metric-value tabular" id="stat-sectors-count">—</span>
+            <span class="metric-label">Industries Covered</span>
+            <span class="metric-sub" id="stat-last-updated">Daily desk sync</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="vacancies" class="section-block container" aria-labelledby="vacancies-heading">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">Daily Company Directory</p>
+          <h2 id="vacancies-heading">Open Positions &amp; Hiring Companies</h2>
+        </div>
+        <div class="section-head-actions">
+          <p class="results-meta tabular" id="results-summary" aria-live="polite">Loading vacancies...</p>
+          <button type="button" id="open-upload-image-btn" class="btn btn-primary btn-sm">+ Upload Direct Image</button>
+          <button type="button" id="open-upload-vacancy-btn" class="btn btn-secondary btn-sm">+ Upload Vacancy</button>
+          <button type="button" id="toggle-manage-mode-btn" class="btn btn-secondary btn-sm" aria-pressed="false" hidden>Manage Updates</button>
+        </div>
+      </div>
+
+      <div id="direct-images-board" class="direct-images-board" hidden>
+        <div class="direct-board-head">
+          <div>
+            <h3>Daily Hiring Flyers &amp; Direct Images</h3>
+            <p class="hint">Directly published on the website and accessible to every visitor — click any flyer to zoom, open direct link, or share on WhatsApp.</p>
+          </div>
+        </div>
+        <div id="direct-images-grid" class="direct-images-grid"></div>
+      </div>
+
+      <div class="search-panel">
+        <search>
+          <form id="filter-form" action="#vacancies" method="GET">
+            <div class="search-controls">
+              <div class="field">
+                <label for="filter-q">Search company, role, city, or skill</label>
+                <input
+                  type="search"
+                  id="filter-q"
+                  name="q"
+                  placeholder="e.g. Software Engineer, Accounts, Hyderabad, Java"
+                  enterkeyhint="search"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                >
+              </div>
+
+              <div class="field">
+                <label for="filter-sector">Industry</label>
+                <select id="filter-sector" name="sector">
+                  <option value="All">All Industries</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="filter-work-mode">Work Mode</label>
+                <select id="filter-work-mode" name="workMode">
+                  <option value="All">All Modes</option>
+                  <option value="On-site">On-site</option>
+                  <option value="Hybrid">Hybrid</option>
+                  <option value="Remote">Remote</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="filter-date-scope">Daily Freshness</label>
+                <select id="filter-date-scope" name="dateScope">
+                  <option value="all">All Active</option>
+                  <option value="today">Updated Today Only</option>
+                  <option value="week">Last 7 Days</option>
+                </select>
+              </div>
+
+              <div class="search-submit-wrap" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button type="submit" class="btn btn-primary">Filter</button>
+                <button type="button" id="reset-filters-btn" class="btn btn-secondary">Reset</button>
+              </div>
+            </div>
+          </form>
+        </search>
+
+        <div class="filter-pills-row">
+          <div class="sector-pills" id="quick-sector-pills" role="group" aria-label="Quick industry filters"></div>
+
+          <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+            <label for="filter-sort" class="visually-hidden">Sort vacancies</label>
+            <select id="filter-sort" name="sort" aria-label="Sort vacancies" style="min-block-size:38px; padding:0.35rem 0.7rem; border:1px solid var(--input-border); border-radius:var(--radius-sm); background:var(--surface); color:var(--ink); font:inherit; font-size:0.86rem;">
+              <option value="latest">Sort: Latest Daily Update</option>
+              <option value="urgent">Sort: Urgent Hiring First</option>
+              <option value="seats">Sort: Most Vacancies</option>
+              <option value="company">Sort: Company A–Z</option>
+            </select>
+
+            <div class="view-switch" role="group" aria-label="Display layout">
+              <button type="button" id="view-cards-btn" aria-pressed="true">Cards</button>
+              <button type="button" id="view-table-btn" aria-pressed="false">Daily Table</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="vacancy-cards-region" class="vacancy-grid"></div>
+
+      <div id="vacancy-table-region" hidden>
+        <div tabindex="0" role="region" aria-labelledby="board-table-caption" class="table-wrapper responsive-stack">
+          <table class="data-table">
+            <caption id="board-table-caption">Daily Verified Company Vacancies Board</caption>
+            <thead>
+              <tr>
+                <th scope="col">Company</th>
+                <th scope="col">Job Role</th>
+                <th scope="col">Vacancies</th>
+                <th scope="col">Location</th>
+                <th scope="col">Experience &amp; Salary</th>
+                <th scope="col">Verified Date</th>
+                <th scope="col">Action</th>
+              </tr>
+            </thead>
+            <tbody id="vacancy-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="empty-vacancies-state" class="empty-state" hidden>
+        <h3 id="empty-state-heading">No company vacancies uploaded yet</h3>
+        <p id="empty-state-desc">Upload direct vacancy images visible to everyone on the website, post company directory details, or share your resume via WhatsApp.</p>
+        <div style="display:flex; justify-content:center; gap:0.65rem; flex-wrap:wrap;">
+          <button type="button" id="empty-upload-image-btn" class="btn btn-primary">+ Upload Direct Image</button>
+          <button type="button" id="empty-upload-btn" class="btn btn-secondary">+ Upload Vacancy</button>
+          <button type="button" id="empty-reset-btn" class="btn btn-secondary" hidden>Show All Active Vacancies</button>
+          <a href="#contact" id="empty-contact-link" class="btn btn-secondary">Share Resume / WhatsApp</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="services" class="section-block container" aria-labelledby="services-heading">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">Consultancy Workflow</p>
+          <h2 id="services-heading">How Our Daily Placement Desk Works</h2>
+        </div>
+      </div>
+
+      <div class="services-grid">
+        <article class="service-card">
+          <span class="service-step">01 / DAILY VERIFICATION</span>
+          <h3>Direct Employer Checks</h3>
+          <p>Our admin team verifies active seat counts, salary bands, and interview availability directly with partner company HR desks every day.</p>
+        </article>
+
+        <article class="service-card">
+          <span class="service-step">02 / CANDIDATE MATCHING</span>
+          <h3>Fast Profile Shortlisting</h3>
+          <p>Apply to any company role or submit a general profile. Our consultants review skills, notice period, and location fit before forwarding.</p>
+        </article>
+
+        <article class="service-card">
+          <span class="service-step">03 / INTERVIEW SUPPORT</span>
+          <h3>Scheduled Walk-ins &amp; Rounds</h3>
+          <p>Receive direct interview scheduling, role briefing, and status updates from our consultancy desk with zero guesswork.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="contact" class="section-block container" aria-labelledby="contact-heading">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">Direct Desk</p>
+          <h2 id="contact-heading">Consultancy Contact &amp; Candidate Registration</h2>
+        </div>
+      </div>
+
+      <div class="contact-grid">
+        <aside class="desk-card" aria-labelledby="desk-card-heading">
+          <h3 id="desk-card-heading">Consultancy Office &amp; Admin Desk</h3>
+          <p id="about-summary" style="color:var(--ink-muted); margin-block-start:0.4rem;">
+            Connecting verified hiring companies with qualified candidates every day.
+          </p>
+
+          <dl class="desk-list">
+            <div>
+              <dt>Principal Consultant</dt>
+              <dd id="desk-admin-name">Narayana Reddy Nangi</dd>
+            </div>
+            <div>
+              <dt>Email</dt>
+              <dd><a id="desk-email-link" href="mailto:admin@rozeeconsultancy.local">admin@rozeeconsultancy.local</a></dd>
+            </div>
+            <div>
+              <dt>Phone / Helpline</dt>
+              <dd><a id="desk-phone-link" href="tel:7799442170">7799442170</a></dd>
+            </div>
+            <div>
+              <dt>WhatsApp Desk</dt>
+              <dd><a id="desk-whatsapp-link" href="https://wa.me/917799442170" target="_blank" rel="noopener noreferrer">7799442170 — Chat on WhatsApp</a></dd>
+            </div>
+            <div>
+              <dt>Office Address</dt>
+              <dd id="desk-address">Office address pending</dd>
+            </div>
+            <div>
+              <dt>Consultation Hours</dt>
+              <dd id="desk-hours">Mon – Sat, 9:30 AM – 6:30 PM</dd>
+            </div>
+          </dl>
+        </aside>
+
+        <div class="inquiry-card">
+          <h3 id="general-form-title" style="margin-block-end:0.35rem;">Register Your Profile / Request Callback</h3>
+          <p style="color:var(--ink-muted); font-size:0.93rem; margin-block-end:1.15rem;">
+            Don't see your exact role today? Share your profile and our consultant will match you as new daily company vacancies arrive.
+          </p>
+
+          <div id="general-form-banner" class="form-banner" role="status" hidden></div>
+
+          <form id="general-inquiry-form" aria-labelledby="general-form-title" novalidate>
+            <div class="visually-hidden" aria-hidden="true">
+              <label for="gen-hp">Website</label>
+              <input type="text" id="gen-hp" name="website_hp" tabindex="-1" autocomplete="off">
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="gen-name">Full name <span aria-hidden="true">*</span></label>
+                <input type="text" id="gen-name" name="candidate_name" required minlength="2" autocomplete="name" data-error="gen-name-err">
+                <div id="gen-name-err" class="error-msg"><span role="img" aria-label="Error">!</span> Please enter your full name (at least 2 characters).</div>
+              </div>
+
+              <div class="field">
+                <label for="gen-phone">Phone / WhatsApp number <span aria-hidden="true">*</span></label>
+                <input type="tel" id="gen-phone" name="candidate_phone" required autocomplete="tel" inputmode="tel" data-error="gen-phone-err">
+                <div id="gen-phone-err" class="error-msg"><span role="img" aria-label="Error">!</span> Please enter a valid phone number with at least 7 digits.</div>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="gen-email">Email address <span aria-hidden="true">*</span></label>
+                <span id="gen-email-hint" class="hint">Format: name@example.com</span>
+                <input type="email" id="gen-email" name="candidate_email" required autocomplete="email" inputmode="email" spellcheck="false" aria-describedby="gen-email-hint" data-error="gen-email-err">
+                <div id="gen-email-err" class="error-msg"><span role="img" aria-label="Error">!</span> Enter a valid email address such as you@example.com.</div>
+              </div>
+
+              <div class="field">
+                <label for="gen-city">Current city</label>
+                <input type="text" id="gen-city" name="candidate_city" autocomplete="address-level2" placeholder="e.g. Hyderabad, Pune">
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="gen-exp">Total experience</label>
+                <input type="text" id="gen-exp" name="experience_years" placeholder="e.g. Fresher or 3 Years">
+              </div>
+
+              <div class="field">
+                <label for="gen-role">Preferred or current role</label>
+                <input type="text" id="gen-role" name="current_role" placeholder="e.g. Accounts Executive">
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="gen-skills">Key skills</label>
+              <input type="text" id="gen-skills" name="skills" placeholder="e.g. Tally, GST, React, Logistics">
+            </div>
+
+            <div class="field">
+              <label for="gen-resume-file">Choose Resume File (PDF / DOC / DOCX)</label>
+              <span id="gen-file-hint" class="hint">Upload your resume (PDF, DOC, or DOCX up to 5 MB) to share with our consultancy.</span>
+              <input
+                type="file"
+                id="gen-resume-file"
+                name="resume_file"
+                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                aria-describedby="gen-file-hint"
+                data-error="gen-file-err"
+              >
+              <div id="gen-file-err" class="error-msg"><span role="img" aria-label="Error">!</span> Please choose a valid PDF, DOC, or DOCX file under 5 MB.</div>
+              <div id="gen-file-selected" class="file-selected-row" hidden>
+                <span id="gen-file-name"></span>
+                <button type="button" id="gen-file-clear" class="btn btn-secondary btn-sm">Remove file</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="gen-resume">LinkedIn Profile URL (optional)</label>
+              <span id="gen-resume-hint" class="hint">Example: https://www.linkedin.com/in/your-name</span>
+              <input type="url" id="gen-resume" name="resume_url" autocomplete="url" spellcheck="false" placeholder="https://www.linkedin.com/in/..." aria-describedby="gen-resume-hint" data-error="gen-resume-err">
+              <div id="gen-resume-err" class="error-msg"><span role="img" aria-label="Error">!</span> Enter a valid URL starting with https:// or http://.</div>
+            </div>
+
+            <div class="field">
+              <label for="gen-msg">Notes for consultant (notice period, expected CTC)</label>
+              <textarea id="gen-msg" name="message" rows="3"></textarea>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center;">
+              <button type="submit" class="btn btn-whatsapp">Submit &amp; Share to WhatsApp</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <img class="footer-logo-img" src="/images/logo.svg" alt="" width="32" height="32" loading="lazy">
+        <div>
+          <strong id="footer-brand-name">Rozee Consultancy</strong> — <span id="footer-tagline">Daily Verified Company Vacancies</span>
+        </div>
+      </div>
+      <div class="footer-actions">
+        <button type="button" class="btn btn-secondary btn-sm" command="show-modal" commandfor="preferences-dialog">
+          Appearance Settings
+        </button>
+        <a id="footer-whatsapp-link" href="https://wa.me/917799442170" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">
+          WhatsApp Desk
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Company Vacancy Dossier Modal -->
+  <dialog id="vacancy-detail-dialog" closedby="any" aria-labelledby="detail-dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <div>
+          <p id="detail-company-line" style="font-weight:700; color:var(--brand); font-size:0.95rem; margin-block-end:0.2rem;"></p>
+          <h1 id="detail-dialog-title">Vacancy Details</h1>
+        </div>
+        <button type="button" class="close-icon-btn" command="close" commandfor="vacancy-detail-dialog" aria-label="Close vacancy details">
+          &times;
+        </button>
+      </div>
+      <div class="dialog-body" id="detail-dialog-body"></div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-secondary" command="close" commandfor="vacancy-detail-dialog">Close</button>
+        <a id="detail-whatsapp-link" href="https://wa.me/917799442170" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp">Inquire on WhatsApp</a>
+        <button type="button" class="btn btn-primary" id="detail-apply-btn" autofocus>Apply &amp; Share Resume</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Direct Role Application Modal -->
+  <dialog id="apply-dialog" closedby="any" aria-labelledby="apply-dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <div>
+          <p id="apply-target-label" style="font-weight:700; color:var(--brand); font-size:0.92rem; margin-block-end:0.2rem;"></p>
+          <h1 id="apply-dialog-title">Apply Through Consultancy</h1>
+        </div>
+        <button type="button" class="close-icon-btn" command="close" commandfor="apply-dialog" aria-label="Close application form">
+          &times;
+        </button>
+      </div>
+      <div class="dialog-body">
+        <div id="apply-form-banner" class="form-banner" role="status" hidden></div>
+
+        <form id="vacancy-apply-form" novalidate>
+          <input type="hidden" id="apply-vacancy-id" name="vacancy_id">
+          <div class="visually-hidden" aria-hidden="true">
+            <label for="apply-hp">Website</label>
+            <input type="text" id="apply-hp" name="website_hp" tabindex="-1" autocomplete="off">
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="apply-name">Full name <span aria-hidden="true">*</span></label>
+              <input type="text" id="apply-name" name="candidate_name" required minlength="2" autocomplete="name" autofocus data-error="apply-name-err">
+              <div id="apply-name-err" class="error-msg"><span role="img" aria-label="Error">!</span> Please enter your full name.</div>
+            </div>
+
+            <div class="field">
+              <label for="apply-phone">Phone / WhatsApp <span aria-hidden="true">*</span></label>
+              <input type="tel" id="apply-phone" name="candidate_phone" required autocomplete="tel" inputmode="tel" data-error="apply-phone-err">
+              <div id="apply-phone-err" class="error-msg"><span role="img" aria-label="Error">!</span> Enter a valid phone number.</div>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="apply-email">Email address <span aria-hidden="true">*</span></label>
+              <span id="apply-email-hint" class="hint">Format: name@example.com</span>
+              <input type="email" id="apply-email" name="candidate_email" required autocomplete="email" inputmode="email" spellcheck="false" aria-describedby="apply-email-hint" data-error="apply-email-err">
+              <div id="apply-email-err" class="error-msg"><span role="img" aria-label="Error">!</span> Enter a valid email address.</div>
+            </div>
+
+            <div class="field">
+              <label for="apply-city">Current city</label>
+              <input type="text" id="apply-city" name="candidate_city" autocomplete="address-level2">
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="apply-exp">Years of experience</label>
+              <input type="text" id="apply-exp" name="experience_years" placeholder="e.g. 2.5 Years">
+            </div>
+
+            <div class="field">
+              <label for="apply-role">Current / recent job title</label>
+              <input type="text" id="apply-role" name="current_role">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="apply-skills">Relevant skills</label>
+            <input type="text" id="apply-skills" name="skills">
+          </div>
+
+          <div class="field">
+            <label for="apply-resume-file">Choose Resume File (PDF / DOC / DOCX)</label>
+            <span id="apply-file-hint" class="hint">PDF, DOC, or DOCX up to 5 MB</span>
+            <input
+              type="file"
+              id="apply-resume-file"
+              name="resume_file"
+              accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              aria-describedby="apply-file-hint"
+              data-error="apply-file-err"
+            >
+            <div id="apply-file-err" class="error-msg"><span role="img" aria-label="Error">!</span> Please choose a valid PDF, DOC, or DOCX file under 5 MB.</div>
+            <div id="apply-file-selected" class="file-selected-row" hidden>
+              <span id="apply-file-name"></span>
+              <button type="button" id="apply-file-clear" class="btn btn-secondary btn-sm">Remove file</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="apply-resume">LinkedIn Profile URL (optional)</label>
+            <span id="apply-resume-hint" class="hint">Example: https://www.linkedin.com/in/your-name</span>
+            <input type="url" id="apply-resume" name="resume_url" autocomplete="url" spellcheck="false" placeholder="https://www.linkedin.com/in/..." aria-describedby="apply-resume-hint" data-error="apply-resume-err">
+            <div id="apply-resume-err" class="error-msg"><span role="img" aria-label="Error">!</span> Enter a valid URL starting with https:// or http://.</div>
+          </div>
+
+          <div class="field">
+            <label for="apply-msg">Availability / notice period / message</label>
+            <textarea id="apply-msg" name="message" rows="3"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-secondary" command="close" commandfor="apply-dialog">Cancel</button>
+        <button type="submit" form="vacancy-apply-form" id="apply-submit-btn" class="btn btn-whatsapp">Submit &amp; Share to WhatsApp</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Upload / Edit Company Vacancy Modal -->
+  <dialog id="vacancy-editor-dialog" aria-labelledby="editor-dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <h1 id="editor-dialog-title">Upload Company Vacancy</h1>
+        <button type="button" class="close-icon-btn" id="editor-close-x" aria-label="Close vacancy upload form">&times;</button>
+      </div>
+      <div class="dialog-body">
+        <div id="editor-banner" class="form-banner" role="status" hidden></div>
+
+        <form id="vacancy-editor-form" novalidate>
+          <input type="hidden" id="edit-id" name="id">
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="edit-company-name">Company Name <span aria-hidden="true">*</span></label>
+              <input type="text" id="edit-company-name" name="company_name" required minlength="2" autofocus data-error="edit-cname-err">
+              <div id="edit-cname-err" class="error-msg"><span role="img" aria-label="Error">!</span> Enter the hiring company name.</div>
+            </div>
+
+            <div class="field">
+              <label for="edit-sector">Industry / Sector <span aria-hidden="true">*</span></label>
+              <input type="text" id="edit-sector" name="company_sector" required list="sector-suggestions" placeholder="e.g. IT &amp; Software" data-error="edit-sec-err">
+              <datalist id="sector-suggestions">
+                <option value="IT &amp; Software">
+                <option value="Finance &amp; Banking">
+                <option value="Healthcare &amp; Pharma">
+                <option value="Manufacturing &amp; Engineering">
+                <option value="Logistics &amp; Operations">
+                <option value="Sales &amp; Marketing">
+                <option value="HR &amp; Administration">
+                <option value="Hospitality &amp; Retail">
+                <option value="Construction &amp; Real Estate">
+                <option value="Education &amp; Training">
+              </datalist>
+              <div id="edit-sec-err" class="error-msg"><span role="img" aria-label="Error">!</span> Industry / sector is required.</div>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="edit-role-title">Open Role / Job Title <span aria-hidden="true">*</span></label>
+              <input type="text" id="edit-role-title" name="role_title" required minlength="2" data-error="edit-role-err">
+              <div id="edit-role-err" class="error-msg"><span role="img" aria-label="Error">!</span> Job title is required.</div>
+            </div>
+
+            <div class="field">
+              <label for="edit-vacancies-count">Number of Vacancies <span aria-hidden="true">*</span></label>
+              <input type="number" id="edit-vacancies-count" name="vacancies_count" required min="1" max="5000" step="1" value="1" data-error="edit-cnt-err">
+              <div id="edit-cnt-err" class="error-msg"><span role="img" aria-label="Error">!</span> Enter a whole number (1 or more).</div>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="edit-location">Location / City <span aria-hidden="true">*</span></label>
+              <input type="text" id="edit-location" name="location" required placeholder="e.g. Hyderabad / Bengaluru" data-error="edit-loc-err">
+              <div id="edit-loc-err" class="error-msg"><span role="img" aria-label="Error">!</span> Location is required.</div>
+            </div>
+
+            <div class="field">
+              <label for="edit-work-mode">Work Mode</label>
+              <select id="edit-work-mode" name="work_mode">
+                <option value="On-site">On-site</option>
+                <option value="Hybrid">Hybrid</option>
+                <option value="Remote">Remote</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="edit-experience">Experience Required <span aria-hidden="true">*</span></label>
+              <input type="text" id="edit-experience" name="experience_range" required placeholder="e.g. 2–5 Years or Freshers" data-error="edit-exp-err">
+              <div id="edit-exp-err" class="error-msg"><span role="img" aria-label="Error">!</span> Experience requirement is required.</div>
+            </div>
+
+            <div class="field">
+              <label for="edit-salary">Salary / CTC Package <span aria-hidden="true">*</span></label>
+              <input type="text" id="edit-salary" name="salary_range" required placeholder="e.g. ₹6.5 – ₹10 LPA" data-error="edit-sal-err">
+              <div id="edit-sal-err" class="error-msg"><span role="img" aria-label="Error">!</span> Salary range is required.</div>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="edit-employment-type">Employment Type</label>
+              <select id="edit-employment-type" name="employment_type">
+                <option value="Full-time">Full-time</option>
+                <option value="Contract">Contract</option>
+                <option value="Part-time">Part-time</option>
+                <option value="Internship">Internship</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="edit-status">Vacancy Priority</label>
+              <select id="edit-status" name="status">
+                <option value="Active">Active (Open)</option>
+                <option value="Urgent">Urgent Hiring (Highlighted)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="edit-verified-date">Daily Update Date</label>
+              <input type="date" id="edit-verified-date" name="verified_date" required>
+            </div>
+
+            <div class="field">
+              <label for="edit-deadline-date">Application Deadline (optional)</label>
+              <input type="date" id="edit-deadline-date" name="deadline_date">
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="edit-qualification">Qualification / Education</label>
+              <input type="text" id="edit-qualification" name="qualification" placeholder="e.g. B.Tech / B.Com / Any Graduate">
+            </div>
+
+            <div class="field">
+              <label for="edit-website">Company Website (optional)</label>
+              <input type="url" id="edit-website" name="company_website" placeholder="https://company.example" data-error="edit-web-err">
+              <div id="edit-web-err" class="error-msg"><span role="img" aria-label="Error">!</span> URL must start with https:// or http://.</div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="edit-skills">Required Skills (comma-separated)</label>
+            <input type="text" id="edit-skills" name="skills" placeholder="e.g. Tally Prime, GST, Excel MIS">
+          </div>
+
+          <div class="field">
+            <label for="edit-company-summary">Company Overview (to know the company)</label>
+            <textarea id="edit-company-summary" name="company_summary" rows="2"></textarea>
+          </div>
+
+          <div class="field">
+            <label for="edit-photo-file">Company Image / Vacancy Poster (optional)</label>
+            <span id="edit-photo-hint" class="hint">Upload a PNG, JPG, or WEBP company image or hiring poster (up to 5 MB). Shown in the Company Directory.</span>
+            <input
+              type="file"
+              id="edit-photo-file"
+              name="photo_file"
+              accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+              aria-describedby="edit-photo-hint"
+              data-error="edit-photo-err"
+            >
+            <div id="edit-photo-err" class="error-msg"><span role="img" aria-label="Error">!</span> Please choose a PNG, JPG, or WEBP image under 5 MB.</div>
+            <div id="edit-photo-preview" class="editor-photo-preview" hidden>
+              <img id="edit-photo-img" src="data:," alt="Selected company poster preview">
+              <div class="editor-photo-bar">
+                <span id="edit-photo-name"></span>
+                <button type="button" id="edit-photo-clear" class="btn btn-secondary btn-sm">Remove photo</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="edit-company-files">Company Directory Files — Brochures / JD / Hiring Sheets (optional)</label>
+            <span id="edit-files-hint" class="hint">Upload up to 5 files (PDF, DOC, DOCX, XLS, XLSX, CSV, TXT — max 5 MB each) for the Company Directory.</span>
+            <input
+              type="file"
+              id="edit-company-files"
+              name="company_files"
+              multiple
+              accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain"
+              aria-describedby="edit-files-hint"
+              data-error="edit-files-err"
+            >
+            <div id="edit-files-err" class="error-msg"><span role="img" aria-label="Error">!</span> Upload up to 5 valid PDF, DOC, DOCX, XLS, XLSX, CSV, or TXT files (5 MB max each).</div>
+            <div id="edit-files-list" class="editor-files-list" hidden></div>
+          </div>
+
+          <div class="field">
+            <label for="edit-description">Job Description &amp; Requirements <span id="edit-desc-req" aria-hidden="true">*</span></label>
+            <textarea id="edit-description" name="description" rows="4" required minlength="10" data-error="edit-desc-err"></textarea>
+            <div id="edit-desc-err" class="error-msg"><span role="img" aria-label="Error">!</span> Description must be at least 10 characters (or upload a company image/file).</div>
+          </div>
+
+          <div class="field">
+            <label for="edit-instructions">Interview / Apply Instructions</label>
+            <textarea id="edit-instructions" name="apply_instructions" rows="2" placeholder="e.g. Walk-in interview timing or WhatsApp screening"></textarea>
+          </div>
+
+          <div class="checkbox-row">
+            <input type="checkbox" id="edit-featured" name="is_featured">
+            <label for="edit-featured">Highlight this company as Featured</label>
+          </div>
+        </form>
+      </div>
+      <div class="dialog-footer" style="flex-direction:column; align-items:stretch; gap:0.65rem;">
+        <span id="editor-dirty-msg" class="confirm-msg-reserve" data-visible="false">Unsaved changes — press Discard Changes to close without saving.</span>
+        <div style="display:flex; justify-content:flex-end; gap:0.65rem; flex-wrap:wrap;">
+          <button type="button" id="editor-discard-btn" class="btn btn-danger" hidden>Discard Changes</button>
+          <button type="button" id="editor-cancel-btn" class="btn btn-secondary">Cancel</button>
+          <button type="submit" form="vacancy-editor-form" id="editor-save-btn" class="btn btn-primary">Publish Vacancy</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Delete Confirmation Modal -->
+  <dialog id="delete-confirm-dialog" class="dialog-sm" closedby="any" aria-labelledby="delete-dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <h1 id="delete-dialog-title">Remove Item?</h1>
+        <button type="button" class="close-icon-btn" command="close" commandfor="delete-confirm-dialog" aria-label="Close confirmation">&times;</button>
+      </div>
+      <div class="dialog-body">
+        <p id="delete-dialog-desc"></p>
+      </div>
+      <div class="dialog-footer">
+        <form method="dialog" style="display:flex; gap:0.75rem;">
+          <button value="cancel" class="btn btn-secondary" autofocus>Keep</button>
+          <button value="delete" id="confirm-delete-btn" class="btn btn-danger">Remove</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Direct Image Upload Modal -->
+  <dialog id="direct-image-dialog" closedby="any" aria-labelledby="direct-image-dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <h1 id="direct-image-dialog-title">Publish Direct Image on Website</h1>
+        <button type="button" class="close-icon-btn" command="close" commandfor="direct-image-dialog" aria-label="Close direct image uploader">&times;</button>
+      </div>
+      <div class="dialog-body">
+        <div id="direct-image-banner" class="form-banner" role="status" hidden></div>
+
+        <form id="direct-image-form" novalidate>
+          <div class="field">
+            <label for="direct-image-files">Select Vacancy / Poster Image(s) <span aria-hidden="true">*</span></label>
+            <span id="direct-image-hint" class="hint">Upload 1 to 5 PNG, JPG, or WEBP images (max 5 MB each). Published immediately on the homepage for every visitor.</span>
+            <input
+              type="file"
+              id="direct-image-files"
+              name="images"
+              multiple
+              required
+              accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+              autofocus
+              aria-describedby="direct-image-hint"
+              data-error="direct-image-err"
+            >
+            <div id="direct-image-err" class="error-msg"><span role="img" aria-label="Error">!</span> Choose 1 to 5 valid PNG, JPG, or WEBP images under 5 MB each.</div>
+            <div id="direct-image-previews" class="direct-preview-grid" hidden></div>
+          </div>
+
+          <div class="field">
+            <label for="direct-image-title">Image Title / Company Label (optional)</label>
+            <input type="text" id="direct-image-title" name="title" maxlength="140" placeholder="e.g. Today's Mega Walk-In Drive — Hyderabad">
+          </div>
+
+          <div class="field">
+            <label for="direct-image-caption">Short Notes / Walk-in Details (optional)</label>
+            <textarea id="direct-image-caption" name="caption" rows="2" maxlength="400" placeholder="Optional timing, location, or quick notes shown under the image"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-secondary" command="close" commandfor="direct-image-dialog">Cancel</button>
+        <button type="submit" form="direct-image-form" id="direct-image-save-btn" class="btn btn-primary">Publish Image(s) on Website</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Full-Size Image Viewer Modal -->
+  <dialog id="image-lightbox-dialog" closedby="any" aria-labelledby="lightbox-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <div>
+          <h1 id="lightbox-title">Vacancy Image</h1>
+          <p id="lightbox-caption" class="hint" style="margin-block-start:0.2rem;"></p>
+        </div>
+        <button type="button" class="close-icon-btn" command="close" commandfor="image-lightbox-dialog" aria-label="Close image preview" autofocus>&times;</button>
+      </div>
+      <div class="dialog-body">
+        <div class="lightbox-media-wrap">
+          <img id="lightbox-img" src="data:," alt="" fetchpriority="low">
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-secondary" command="close" commandfor="image-lightbox-dialog">Close</button>
+        <a id="lightbox-raw-link" href="#vacancies" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Open Direct URL</a>
+        <a id="lightbox-download-link" href="#vacancies" download class="btn btn-secondary">Download</a>
+        <a id="lightbox-whatsapp-link" href="https://wa.me/917799442170" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp">Inquire on WhatsApp</a>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Appearance Preferences Modal -->
+  <dialog id="preferences-dialog" class="dialog-sm" closedby="any" aria-labelledby="pref-dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <h1 id="pref-dialog-title">Appearance Settings</h1>
+        <button type="button" class="close-icon-btn" command="close" commandfor="preferences-dialog" aria-label="Close appearance settings">
+          &times;
+        </button>
+      </div>
+      <div class="dialog-body">
+        <div class="field" style="margin-block-end:0;">
+          <label for="theme-preference-select">Color theme</label>
+          <span id="theme-hint" class="hint">Follows your operating system automatically unless overridden here.</span>
+          <select id="theme-preference-select" aria-describedby="theme-hint">
+            <option value="light dark">System (Auto)</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-primary" command="close" commandfor="preferences-dialog" autofocus>Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script nonce="__CSP_NONCE__" type="module" src="/js/public.js"></script>
+</body>
+</html>

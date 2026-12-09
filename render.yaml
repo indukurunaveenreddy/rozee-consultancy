@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: rozee-consultancy
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      # To persist SQLite data & uploaded images across redeploys on a Starter+ plan,
+      # attach a Render Persistent Disk mounted at /var/data and set:
+      # - key: DATA_DIR
+      #   value: /var/data

@@ -1,0 +1,14 @@
+{
+  "name": "rozee-consultancy",
+  "version": "1.0.0",
+  "description": "Rozee Consultancy web portal with daily company vacancy updates and admin management dashboard",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.5.0 <25.0.0"
+  }
+}
